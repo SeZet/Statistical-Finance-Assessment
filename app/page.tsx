@@ -41,7 +41,10 @@ export default function Home() {
     setModels(null);
     try {
       const [s, b] = await Promise.all([load(symbol), symbol === "DEMO" ? load("DEMO") : load("SPY").catch(() => null)]);
-      if (s.bars.length < 800) throw new Error(`Only ${s.bars.length} trading days of history for ${symbol}. At least ~3 years are needed for honest backtests.`);
+      if (s.bars.length < 800)
+        throw new Error(
+          `Only ${s.bars.length} trading days of history for ${symbol} from ${s.source} (${s.bars[0]?.date ?? "?"} to ${s.bars.at(-1)?.date ?? "?"}). At least ~3 years of daily data are needed for honest backtests. Details: /api/history?symbol=${symbol}&debug=1`,
+        );
       setStock(s);
       setBench(b);
       setStatus("computing");

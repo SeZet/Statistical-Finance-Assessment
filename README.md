@@ -25,9 +25,12 @@ is `app/api/history`, which fetches prices so the browser avoids CORS problems.
 
 ## Data
 
-* **Yahoo Finance** chart API: free, no key (unofficial).
-* **Stooq** CSV: free, no key, used automatically if Yahoo fails.
-* **Tiingo** (optional): set `TIINGO_API_KEY` in Vercel to add a free-key fallback (https://www.tiingo.com, free tier).
+* **Tiingo** (recommended): set `TIINGO_API_KEY` in Vercel (free key from https://www.tiingo.com). When set, Tiingo is tried first.
+* **Yahoo Finance** chart API: free, no key (unofficial), used when there is no Tiingo key or Tiingo fails.
+* **Stooq** CSV: free, no key, last fallback.
+* Every source is checked for genuinely daily bars and at least ~3 years of history before it is used.
+* Troubleshooting: open `/api/history?symbol=AAPL&debug=1` on your site to see what each source returned
+  and whether the Tiingo key is configured (the key itself is never shown).
 * Enter `DEMO` as ticker for synthetic random-walk data (no network needed).
 
 ## Run locally
@@ -45,7 +48,8 @@ npm run build
 2. Click **Add New… → Project**, pick the `Statistical-Finance-Assessment` repository and click **Import**.
    If it isn't listed, click **Adjust GitHub App Permissions** and grant Vercel access to the repo.
 3. Vercel detects Next.js automatically. Keep the defaults (build `next build`, output `.next`) and click **Deploy**.
-4. Optional: under **Settings → Environment Variables** add `TIINGO_API_KEY` and redeploy.
+4. Recommended: under **Settings → Environment Variables** add `TIINGO_API_KEY` (all environments), then
+   **Deployments → ⋯ → Redeploy**. Environment variables only reach deployments made after they were added.
 5. Every push to `main` redeploys production; every pull request gets its own preview URL.
 
 ## Project layout
