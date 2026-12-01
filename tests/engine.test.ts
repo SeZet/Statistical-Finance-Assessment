@@ -105,7 +105,7 @@ describe("walk-forward integrity", () => {
     const report = buildReport("SYN", "Synthetic", bars, bars, models, { costBps: 5 });
     const tests = report.signals.flatMap((s) => HORIZONS.map((h) => s.byHorizon[h].backtest));
     const strong = tests.filter((t) => t.verdict === "Evidence of edge").length;
-    expect(tests.length).toBe(36);
+    expect(tests.length).toBe(60);
     expect(strong).toBeLessThanOrEqual(2);
   });
 });
@@ -119,7 +119,7 @@ describe("full report", () => {
     const report = buildReport("SYN", "Synthetic", bars, bars, models, { costBps: 5 });
     const t2 = performance.now();
     console.log(`models ${(t1 - t0).toFixed(0)} ms, backtests ${(t2 - t1).toFixed(0)} ms`);
-    expect(report.summaries).toHaveLength(3);
+    expect(report.summaries).toHaveLength(5);
     expect(Number.isFinite(report.perf.cagr)).toBe(true);
     expect(Number.isFinite(report.models.garch.currentVolAnnual)).toBe(true);
     for (const s of report.summaries) expect(s.mlProb).toBeGreaterThan(0);
@@ -133,5 +133,40 @@ describe("full report", () => {
         expect(Number.isFinite(b.buyHold.cagr)).toBe(true);
       }
     }
+  });
+});
+
+describe("short history", () => {
+  it("does not crash when long horizons have no test period", () => {
+    const bars = syntheticBars(900, 9);
+    const models = buildModels(bars);
+    const report = buildReport("SYN", "Synthetic", bars, bars, models, {});
+    expect(report.summaries).toHaveLength(5);
+  });
+});
+
+describe("forecast cone", () => {
+  it("is ordered, calibrated on a random walk, and barely tilted", () => {
+    const bars = syntheticBars(5040, 4);
+    const { fan } = buildModels(bars);
+    expect(fan.points).toHaveLength(127);
+    for (const p of fan.points.slice(1)) {
+      expect(p.p05).toBeLessThan(p.p25);
+      expect(p.p25).toBeLessThan(p.p50);
+      expect(p.p50).toBeLessThan(p.p75);
+      expect(p.p75).toBeLessThan(p.p95);
+    }
+    for (const h of fan.horizons) {
+      if (h.horizon <= 30) {
+        expect(h.calibration.in90).toBeGreaterThan(0.85);
+        expect(h.calibration.in90).toBeLessThan(0.95);
+        expect(h.calibration.in50).toBeGreaterThan(0.42);
+        expect(h.calibration.in50).toBeLessThan(0.58);
+      }
+      expect(Math.abs(h.drift - h.baselineDrift)).toBeLessThan(0.5 * h.sd);
+    }
+    // the cone widens with the horizon
+    const w = fan.horizons.map((h) => h.p95 - h.p05);
+    for (let i = 1; i < w.length; i++) expect(w[i]).toBeGreaterThan(w[i - 1]);
   });
 });

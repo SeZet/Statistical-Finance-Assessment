@@ -15,6 +15,7 @@ import {
   verdictFor,
 } from "./backtest";
 import { GarchResult, analyzeGarch } from "./garch";
+import { buildFan, type FanResult } from "./forecast";
 import { HmmResult, analyzeHmm } from "./hmm";
 import {
   bollingerPctB,
@@ -56,7 +57,16 @@ export interface Bar {
   volume: number;
 }
 
-export const HORIZONS = [5, 10, 20];
+export const HORIZONS = [10, 20, 30, 60, 126];
+/** Plain-language names for each horizon (in trading days). */
+export const HORIZON_LABELS: Record<number, string> = {
+  10: "2 weeks",
+  20: "4 weeks",
+  30: "6 weeks",
+  60: "12 weeks",
+  126: "half a year",
+};
+export const horizonLabel = (h: number) => `${h} trading days (${HORIZON_LABELS[h] ?? `${h} days`})`;
 export const MAX_BARS = 252 * 20; // analyse at most the last 20 years
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -91,6 +101,8 @@ export interface Models {
   overlays: { sma50: number[]; sma200: number[]; bbUpper: number[]; bbLower: number[]; bbMid: number[]; rsi14: number[] };
   /** Walk-forward forecasts per signal and horizon (independent of cost / short settings). */
   forecasts: Record<string, Record<number, Forecast>>;
+  /** Forecast cone fusing all signals (see lib/forecast.ts). */
+  fan: FanResult;
 }
 
 export interface SignalReport {
@@ -433,7 +445,7 @@ export function buildModels(barsAll: Bar[]): Models {
         : Object.fromEntries(HORIZONS.map((h) => [h, { rel: sig.relScores[h], abs: sig.scores[h] }]));
   }
 
-  return {
+  const models: Omit<Models, "fan"> = {
     forecasts,
     dates,
     prices,
@@ -447,6 +459,7 @@ export function buildModels(barsAll: Bar[]): Models {
     arOrder: ar.model?.p ?? 0,
     overlays: { sma50, sma200, bbUpper: bands.upper, bbLower: bands.lower, bbMid: bands.mid, rsi14 },
   };
+  return { ...models, fan: buildFan(models as Models, HORIZONS) };
 }
 
 function stdOf(xs: number[]) {
@@ -509,7 +522,7 @@ export function summarise(models: Models, reports: SignalReport[]): HorizonSumma
     const base = reports[0].byHorizon[h].reading.uncondUpRate;
     let headline: string;
     if (!sBull.length && !sBear.length) {
-      headline = `No signal with a statistically supported track record points either way. Historically this stock rose over ${h} days ${pct(base, 0)} of the time; treat that base rate as the best estimate.`;
+      headline = `No signal with a statistically supported track record points either way. Historically this stock rose over ${h} trading days ${pct(base, 0)} of the time; treat that base rate as the best estimate.`;
     } else if (sBull.length > sBear.length) {
       headline = `${sBull.length} signal(s) with some historical support lean bullish (${sBull.join(", ")}). Edges like this are small and fragile.`;
     } else if (sBear.length > sBull.length) {

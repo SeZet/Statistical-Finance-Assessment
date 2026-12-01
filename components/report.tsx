@@ -1,13 +1,14 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { HORIZONS, type Report, type SignalReport } from "@/lib/analyze";
+import { HORIZONS, HORIZON_LABELS, type Report, type SignalReport } from "@/lib/analyze";
 import type { BacktestResult } from "@/lib/backtest";
 import { fmtDate, fmtNum, fmtP, fmtPct, fmtPrice } from "@/lib/format";
 import { isNum } from "@/lib/stats";
 import { drawdown } from "@/lib/indicators";
 import { C, PriceChart, SeriesChart, SignedBars, pctFmt } from "./charts";
 import { Badge, Card, Info, Seg, Stat } from "./ui";
+import { FanCard } from "./fan";
 
 type Tab = "overview" | "performance" | "signals" | "volatility" | "regimes" | "seasonality" | "ml";
 
@@ -68,7 +69,8 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
         uncertainty. A signal only counts as &ldquo;supported&rdquo; if its walk-forward backtest beat chance after costs and after
         correcting for the {report.nTests} tests run at once. Nothing here is investment advice. <Info anchor="honesty" label="Why this matters" />
       </div>
-      <div className="grid3">
+      <FanCard fan={models.fan} dates={models.dates} prices={models.closes} />
+      <div className="horizon-grid">
         {report.summaries.map((s) => {
           const ml = models.ml.byHorizon.find((m) => m.horizon === s.horizon)!;
           const mlUseful = ml.auc > 0.53 && ml.brier < ml.brierBaseline;
@@ -76,7 +78,8 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
             <section className="card horizon" key={s.horizon}>
               <div className="card-h">
                 <h3>
-                  Next {s.horizon} trading days <Info anchor="horizon-summary" />
+                  Next {HORIZON_LABELS[s.horizon]} <Info anchor="horizon-summary" />
+                  <div className="muted small">{s.horizon} trading days</div>
                 </h3>
               </div>
               <div className="kv">
@@ -88,7 +91,7 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
                   ML model chance of a rise <Info anchor="ml" />
                 </span>
                 <b>
-                  {fmtPct(s.mlProb, 0)} {!mlUseful && <span className="muted small">(model has no proven skill)</span>}
+                  {fmtPct(s.mlProb, 0)} {!mlUseful && <span className="muted small block">no proven skill</span>}
                 </b>
                 <span>
                   Typical range (68%) <Info anchor="expected-range" />
@@ -111,7 +114,7 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
               </div>
               <p className="headline">{s.headline}</p>
               <button className="link" onClick={() => onOpenSignals(s.horizon)}>
-                See all signals for {s.horizon} days →
+                See all signals for {HORIZON_LABELS[s.horizon]} →
               </button>
             </section>
           );
@@ -310,7 +313,7 @@ function Signals({ report, h, setH }: { report: Report; h: number; setH: (h: num
   return (
     <>
       <div className="toolbar">
-        <Seg label="Horizon" options={HORIZONS.map((x) => ({ v: x, l: `${x} days` }))} value={h} onChange={setH} />
+        <Seg label="Horizon" options={HORIZONS.map((x) => ({ v: x, l: HORIZON_LABELS[x] }))} value={h} onChange={setH} />
         <span className="muted small">
           Walk-forward test period {fmtDate(first.startDate)} – {fmtDate(first.endDate)} · costs {report.options.costBps} bps per trade ·{" "}
           {report.options.allowShort ? "long/short" : "long or cash"} <Info anchor="walk-forward" label="How the backtest works" />
@@ -519,7 +522,7 @@ function Volatility({ report }: { report: Report }) {
             <tbody>
               {g.forecasts.map((f) => (
                 <tr key={f.horizon}>
-                  <td>{f.horizon} days</td>
+                  <td>{HORIZON_LABELS[f.horizon]} ({f.horizon}d)</td>
                   <td className="r">{fmtPct(f.volPct, 1)}</td>
                   <td className="r">
                     {fmtPrice(f.low68)} – {fmtPrice(f.high68)}
@@ -547,7 +550,7 @@ function Volatility({ report }: { report: Report }) {
             <tbody>
               {g.coverage.map((c) => (
                 <tr key={c.horizon}>
-                  <td>{c.horizon} days (n={c.n})</td>
+                  <td>{HORIZON_LABELS[c.horizon]} (n={c.n})</td>
                   <td className="r">{fmtPct(c.within1Sigma, 0)}</td>
                   <td className="r">{fmtPct(c.within2Sigma, 0)}</td>
                   <td className="r">
@@ -588,7 +591,7 @@ function Regimes({ report }: { report: Report }) {
       <div className="stats-row">
         <Stat label="P(turbulent) today" value={fmtPct(m.currentTurbulent, 0)} anchor="hmm" />
         {HORIZONS.map((h) => (
-          <Stat key={h} label={`P(turbulent) in ${h} days`} value={fmtPct(m.forecastTurbulent[h], 0)} anchor="transition-matrix" />
+          <Stat key={h} label={`P(turbulent) in ${HORIZON_LABELS[h]}`} value={fmtPct(m.forecastTurbulent[h], 0)} anchor="transition-matrix" />
         ))}
         <Stat label="Typical calm spell" value={`${fmtNum(m.expectedDuration[0], 0)} days`} anchor="regime-duration" />
         <Stat label="Typical turbulent spell" value={`${fmtNum(m.expectedDuration[1], 0)} days`} anchor="regime-duration" />
@@ -744,7 +747,7 @@ function Ml({ report }: { report: Report }) {
               const skill = b.auc > 0.53 && b.brier < b.brierBaseline;
               return (
                 <tr key={b.horizon}>
-                  <td>{b.horizon} days</td>
+                  <td>{HORIZON_LABELS[b.horizon]} ({b.horizon}d)</td>
                   <td className="r">{fmtPct(b.currentProb, 0)}</td>
                   <td className="r">{fmtPct(b.accuracy, 1)}</td>
                   <td className="r">{fmtPct(b.baseRate, 1)}</td>
@@ -759,7 +762,7 @@ function Ml({ report }: { report: Report }) {
         </table>
       </Card>
       <div className="toolbar">
-        <Seg label="Horizon" options={HORIZONS.map((x) => ({ v: x, l: `${x} days` }))} value={h} onChange={setH} />
+        <Seg label="Horizon" options={HORIZONS.map((x) => ({ v: x, l: HORIZON_LABELS[x] }))} value={h} onChange={setH} />
       </div>
       <div className="grid2">
         <Card title="Feature weights (standardised)" anchor="coefficients">

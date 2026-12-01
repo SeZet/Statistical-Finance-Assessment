@@ -97,6 +97,10 @@ export interface GarchResult {
   condVolAnnual: number[]; // aligned to prices
   walkForwardVolDaily: number[]; // out-of-sample one-step daily vol (decimal), aligned to prices
   coverage: GarchCoverage[];
+  /** Out-of-sample h-day log-return sd forecast made at each date (decimal), per horizon. */
+  walkForwardHorizonSd: Record<number, number[]>;
+  /** Today's forecast sd of the cumulative log return k days ahead, k = 0..max horizon. */
+  currentSdByDay: number[];
 }
 
 /**
@@ -181,7 +185,19 @@ export function analyzeGarch(p: number[], horizons: number[], refit = 63, window
     };
   });
 
+  const walkForwardHorizonSd: Record<number, number[]> = {};
+  for (const h of horizons) {
+    walkForwardHorizonSd[h] = wfNext.map((v, t) => {
+      const pr = wfParams[t];
+      return pr && isNum(v) ? Math.sqrt(horizonVariance(v, pr, h)) / 100 : NaN;
+    });
+  }
+  const maxH = Math.max(...horizons);
+  const currentSdByDay = Array.from({ length: maxH + 1 }, (_, k) => Math.sqrt(horizonVariance(nextVar, params, k)) / 100);
+
   return {
+    walkForwardHorizonSd,
+    currentSdByDay,
     params,
     persistence: params.alpha + params.beta,
     halfLifeDays: halfLife(params),

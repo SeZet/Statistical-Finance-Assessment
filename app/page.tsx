@@ -41,7 +41,10 @@ export default function Home() {
     setModels(null);
     try {
       const [s, b] = await Promise.all([load(symbol), symbol === "DEMO" ? load("DEMO") : load("SPY").catch(() => null)]);
-      if (s.bars.length < 800) throw new Error(`Only ${s.bars.length} trading days of history for ${symbol}. At least ~3 years are needed for honest backtests.`);
+      if (s.bars.length < 800)
+        throw new Error(
+          `Only ${s.bars.length} trading days of history for ${symbol} from ${s.source} (${s.bars[0]?.date ?? "?"} to ${s.bars.at(-1)?.date ?? "?"}). At least ~3 years of daily data are needed for honest backtests. Details: /api/history?symbol=${symbol}&debug=1`,
+        );
       setStock(s);
       setBench(b);
       setStatus("computing");
@@ -79,8 +82,8 @@ export default function Home() {
       <section className="hero">
         <h1>Statistical stock assessment</h1>
         <p className="lead">
-          Enter a US ticker to see how the stock has behaved and what a dozen statistical approaches say about the next 5, 10 and 20 trading
-          days, each tested honestly on data it had not seen.
+          Enter a US ticker to see how the stock has behaved and what a dozen statistical approaches say about the next 2, 4, 6 and 12 weeks and
+          half a year, each tested honestly on data it had not seen.
         </p>
         <form className="search" onSubmit={onSubmit}>
           <input

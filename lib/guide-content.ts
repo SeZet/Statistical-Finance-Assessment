@@ -39,7 +39,7 @@ export const GUIDE: GuideSection[] = [
           "\"No evidence\" is the most common and the most honest result. It is useful: it stops you from trading on noise.",
         ],
         pitfalls: [
-          "Do not cherry-pick the one green signal out of 36 and ignore the rest.",
+          "Do not cherry-pick the one green signal out of 60 and ignore the rest.",
           "Do not re-run the analysis with different settings until something looks good. That is data snooping, and the correction for multiple testing cannot protect you from tests you ran in your head.",
           "Nothing here is investment advice. Position sizing, diversification and risk management matter far more than any short-term signal.",
         ],
@@ -49,7 +49,7 @@ export const GUIDE: GuideSection[] = [
         title: "A sensible workflow",
         tagline: "From ticker to decision in six steps.",
         what: [
-          "1. Overview: look at the three horizon cards. Note the base rate, the typical price range, and whether any signal with a supported backtest leans one way.",
+          "1. Overview: look at the five horizon cards. Note the base rate, the typical price range, and whether any signal with a supported backtest leans one way.",
           "2. Past performance: understand the stock's character. How volatile is it? How deep were its drawdowns? Does it trend (variance ratio above 1) or mean-revert (below 1)?",
           "3. Signals & backtests: pick a horizon. Look first at the Verdict column, then at Strategy vs buy & hold. Click a row to see the equity curve: a real edge should produce steady out-performance, not one lucky year.",
           "4. Volatility: use the GARCH ranges to size positions and set stop or target levels that respect the stock's normal noise.",
@@ -60,10 +60,10 @@ export const GUIDE: GuideSection[] = [
       },
       {
         id: "horizon-summary",
-        title: "Horizon cards (5, 10 and 20 trading days)",
+        title: "Horizon cards (2, 4, 6 and 12 weeks, half a year)",
         tagline: "The one-glance summary for each forecast horizon.",
         what: [
-          "5 trading days is about one calendar week, 10 about two weeks, 20 about one month. Each card shows: the historical chance of a rise (base rate); the machine learning model's probability; the typical 68% price range from the GARCH model; how many signals tilt up or down today; and how many of those also have a backtest that beat chance.",
+          "Horizons are counted in trading days (about 5 per calendar week, 252 per year): 10 trading days ≈ 2 weeks, 20 ≈ 4 weeks (one month), 30 ≈ 6 weeks, 60 ≈ 12 weeks (one quarter) and 126 ≈ half a year. Longer horizons have fewer independent observations (a 20-year history holds only about 40 non-overlapping half-years), so their statistics are much noisier and their confidence intervals wider, even though the percentages look larger. Each card shows: the historical chance of a rise (base rate); the machine learning model's probability; the typical 68% price range from the GARCH model; how many signals tilt up or down today; and how many of those also have a backtest that beat chance.",
           "The headline sentence summarises only signals with at least weak backtest evidence. If none exist, it tells you to fall back on the base rate.",
         ],
         read: ["A strong case needs several supported signals pointing the same way and an ML model with demonstrated skill. That combination is rare. Mixed or empty results are normal."],
@@ -76,6 +76,79 @@ export const GUIDE: GuideSection[] = [
           "In a random walk each day's return is an independent draw from the same distribution. The best forecast of tomorrow's price is today's price plus a small average drift. The efficient market hypothesis implies prices should be close to a random walk, because any obvious pattern would be traded away.",
           "Use the DEMO ticker to see the tool run on a synthetic random walk. You will still see \"bullish tilts\", RSI readings and occasionally a low p-value, which shows how easily noise produces patterns.",
         ],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ cone */
+  {
+    id: "fan-section",
+    title: "Forecast cone (all signals combined)",
+    intro:
+      "The chart at the top of the Overview combines every signal into one forecast per horizon and draws the range the price is expected to stay within, out to half a year.",
+    entries: [
+      {
+        id: "fan-chart",
+        title: "Forecast cone (fan chart)",
+        tagline: "Price history followed by a widening band of plausible future prices.",
+        what: [
+          "The solid blue line is the median forecast: half of the outcomes are expected above it and half below. The darker band is the 50% range (between the 25th and 75th percentile) and the lighter band the 90% range (5th to 95th percentile). The dashed orange line is the median the stock's usual drift alone would give, without any signal, so the gap between the two lines is the signals' combined tilt.",
+          "Dashed vertical lines mark 4 weeks (20 trading days), 6 weeks (30), 12 weeks (60) and half a year (126). The table below the chart gives the exact numbers, plus the chance of a rise implied by the cone compared with the stock's usual chance.",
+          "Future dates skip weekends but not exchange holidays, so marked dates can be a day or two early.",
+        ],
+        read: [
+          "The width of the cone is the main message: it shows how far the price can plausibly move from noise alone. In almost every case the cone is far wider than the tilt from the signals is large. A cone that widens to ±30% over half a year means a 3% tilt is small next to the uncertainty.",
+          "Use the 90% band to judge risk, for example where a stop-loss would rarely be hit by normal noise, and the 50% band as a typical outcome.",
+        ],
+        pitfalls: [
+          "The cone assumes the future resembles the past few years. Earnings surprises, takeovers or market crashes can push the price outside even the 90% band. That should happen about 1 time in 10 if the bands are calibrated, more often in crises.",
+          "Bands for different horizons are not a path. The price will not move smoothly along the median.",
+        ],
+      },
+      {
+        id: "signal-fusion",
+        title: "Signal fusion (stacking with shrinkage)",
+        tagline: "How twelve separate signals become one expected return per horizon.",
+        formula: "expected log return = usual drift + Σ wᵢ × (standardised forecast of signal i)\nweights w from ridge regression, penalty λ = 2 per observation, refitted quarterly on past data only",
+        what: [
+          "Each signal already produces a walk-forward forecast: how much better or worse than usual the stock has done after similar readings. A second-stage model (a 'stacking' model) learns how to weigh these forecasts by regressing what actually happened on what each signal predicted, using only outcomes that were known at the time. This is better than a simple vote because it learns which signals were useful for this stock and horizon, and it handles signals that say the same thing (RSI, z-score and Bollinger %B overlap heavily).",
+          "Ridge regression adds a penalty that pulls every weight toward zero. The penalty is deliberately strong because overlapping multi-day returns contain much less independent information than their count suggests. If no signal has a reliable relationship with future returns, the weights end up near zero and the forecast collapses to the stock's usual drift. That is the honest default.",
+          "The 'Tilt from signals' column is the difference between the combined median and the no-signal median, in percent.",
+        ],
+        read: ["A tilt of a fraction of a percent is normal. Only take a tilt seriously if the fused-signal skill column also shows skill for that horizon."],
+        pitfalls: ["Weights are re-estimated as data arrives and can change sign. Look at them to understand the forecast, not as stable truths about the stock."],
+      },
+      {
+        id: "fan-bands",
+        title: "How the bands are built (filtered historical simulation)",
+        tagline: "GARCH sets the width; the stock's own past forecast errors set the shape.",
+        formula: "band = price × exp(expected log return + q × σ_h)\nσ_h = GARCH forecast of h-day volatility;  q = empirical quantile of past standardised errors",
+        what: [
+          "For every past day, the app takes the error of the combined forecast (actual minus predicted h-day log return) and divides it by the GARCH volatility forecast made that day. These standardised errors have a stable shape, and their empirical 5th, 25th, 50th, 75th and 95th percentiles are used instead of the normal distribution. Today's bands then scale that shape by today's GARCH volatility.",
+          "This keeps the fat tails of real returns and any asymmetry. Many stocks fall faster than they rise, which makes the lower band reach further than the upper one. It also means the cone is wider in turbulent times and narrower in calm ones.",
+          "Between the marked horizons the drift and band shape are interpolated and the volatility follows the GARCH term structure day by day.",
+        ],
+      },
+      {
+        id: "fan-calibration",
+        title: "Do the bands hold? (calibration)",
+        tagline: "How often the 50% and 90% ranges really contained the price, out of sample.",
+        what: [
+          "The full procedure (signal fusion, GARCH volatility and error quantiles) was run walk-forward through history, using only information available on each day. The column shows the share of days on which the actual price h days later landed inside the 50% band (target 50%) and inside the 90% band (target 90%).",
+          "\"n≈… independent\" is the number of non-overlapping periods behind the figure. For half a year it is only about 30–40 over 20 years, so even well-calibrated bands can show 85% or 95% by chance.",
+        ],
+        read: ["Values near the targets mean the cone's width can be trusted. A 90% band that only held 80% of the time is too narrow: mentally widen it. In testing, the 12-week and half-year bands tend to hold slightly less often than their targets, because volatility regimes can shift within such long windows."],
+      },
+      {
+        id: "fan-skill",
+        title: "Fused-signal skill (information coefficient)",
+        tagline: "Did the combined tilt actually predict better- or worse-than-usual returns?",
+        formula: "IC = correlation(predicted excess return, realised excess return), walk-forward;  p-value uses n / h independent observations",
+        what: [
+          "The information coefficient (IC) measures whether days with a higher predicted tilt were followed by higher returns relative to the stock's usual drift. 0 means no relationship. Professional quant signals across many stocks often have ICs of only 0.02–0.05, which can still be valuable when applied to hundreds of positions. For one stock it is mostly noise.",
+          "'Some skill' requires a positive IC with p < 0.05. Because five horizons are tested, one may pass by luck.",
+        ],
+        read: ["If the skill column says No skill, read the cone as a pure volatility forecast and ignore the tilt."],
       },
     ],
   },
@@ -303,7 +376,7 @@ export const GUIDE: GuideSection[] = [
     id: "signals-section",
     title: "Directional signals",
     intro:
-      "Each signal is a number computed from past prices. For each one the app asks: when the signal was in a similar state before, what happened over the next 5, 10 or 20 days? And would trading on it have beaten holding the stock, out of sample and after costs?",
+      "Each signal is a number computed from past prices. For each one the app asks: when the signal was in a similar state before, what happened over the next 2, 4, 6 or 12 weeks, or half a year? And would trading on it have beaten holding the stock, out of sample and after costs?",
     entries: [
       {
         id: "rsi",
@@ -347,7 +420,7 @@ export const GUIDE: GuideSection[] = [
         tagline: "Stocks that rose over the past months tend to keep rising for a while.",
         formula: "Momentum = P_{t−5} / P_{t−126} − 1",
         what: ["The most recent week is skipped because short-term reversal works in the opposite direction. Values are split into quintiles using only past data."],
-        read: ["Momentum is one of the most robust anomalies in finance, but it is mostly documented as a cross-sectional effect (ranking many stocks) over 3–12 month holding periods. For one stock over 1–4 weeks it is much weaker."],
+        read: ["Momentum is one of the most robust anomalies in finance, but it is mostly documented as a cross-sectional effect (ranking many stocks) over 3–12 month holding periods. For one stock it is much weaker; the 12-week and half-year horizons are the closest match to how momentum is usually studied."],
         pitfalls: ["Momentum crashes: after market sell-offs, past losers can rebound violently and momentum strategies lose heavily."],
       },
       {
@@ -530,7 +603,7 @@ export const GUIDE: GuideSection[] = [
         id: "q-value",
         title: "q-value (false discovery rate)",
         tagline: "A p-value corrected for running many tests at once.",
-        what: ["The app runs 12 signals × 3 horizons = 36 tests. Using the Benjamini–Hochberg procedure, each p-value is converted into a q-value: the expected share of false discoveries if you accepted all results with a q-value at least this small."],
+        what: ["The app runs 12 signals × 5 horizons = 60 tests. Using the Benjamini–Hochberg procedure, each p-value is converted into a q-value: the expected share of false discoveries if you accepted all results with a q-value at least this small."],
         read: ["q < 0.05 is the bar for \"Evidence of edge\". Expect most q-values to be well above 0.1 for liquid US stocks."],
       },
       {
@@ -538,7 +611,7 @@ export const GUIDE: GuideSection[] = [
         title: "Multiple testing and data snooping",
         tagline: "Test 20 useless ideas and one will look significant at the 5% level.",
         what: [
-          "This is the single biggest source of false trading edges. It also applies across stocks: if you scan 50 tickers and pick the one with the best-looking signal, you have run 50 × 36 tests, and the q-values shown for that stock understate the problem.",
+          "This is the single biggest source of false trading edges. It also applies across stocks: if you scan 50 tickers and pick the one with the best-looking signal, you have run 50 × 60 tests, and the q-values shown for that stock understate the problem.",
           "Defences: prefer signals that work across many stocks and horizons, have an economic rationale, show a monotonic bucket pattern, and keep working after the date you first noticed them.",
         ],
       },
@@ -657,7 +730,7 @@ export const GUIDE: GuideSection[] = [
         title: "Expected price range (68% and 95%)",
         tagline: "The band the price should stay within over the horizon most of the time, based on GARCH volatility.",
         formula: "σ_h = √(sum of forecast daily variances over h days);  range = P × exp(drift ± k × σ_h), k = 1 or 1.96",
-        what: ["The ±1σ (68%) band is where the price should end up about two times out of three if returns were normal. The 95% band uses 1.96σ. The forecast accounts for volatility drifting back toward its long-run level over the horizon."],
+        what: ["The ±1σ (68%) band is where the price should end up about two times out of three if returns were normal. The 95% band uses 1.96σ. The forecast accounts for volatility drifting back toward its long-run level over the horizon. At long horizons (12 weeks, half a year) the forecast is dominated by the long-run level, so today's calm or turbulence matters less."],
         read: ["Useful for sizing positions and setting stops outside normal noise. A stop-loss inside the 68% range will be hit frequently by noise alone."],
         pitfalls: ["Fat tails: real returns land outside the 95% band more often than 5% of the time, especially around earnings."],
       },
@@ -681,7 +754,7 @@ export const GUIDE: GuideSection[] = [
         id: "transition-matrix",
         title: "Transition probabilities",
         tagline: "The chance of moving from one regime to the other from one day to the next.",
-        what: ["Read each row: \"from Calm, there is a 98.5% chance of staying Calm tomorrow and 1.5% of switching to Turbulent\". Forecasts of P(turbulent) 5, 10 and 20 days ahead are obtained by applying these probabilities repeatedly."],
+        what: ["Read each row: \"from Calm, there is a 98.5% chance of staying Calm tomorrow and 1.5% of switching to Turbulent\". Forecasts of P(turbulent) at each horizon are obtained by applying these probabilities repeatedly."],
         read: ["Over longer horizons the forecast drifts toward the long-run share of time spent in each regime."],
       },
       {

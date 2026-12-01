@@ -43,7 +43,11 @@ export async function fetchYahoo(symbol: string): Promise<History> {
   let lastErr: unknown;
   for (const host of hosts) {
     try {
-      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?range=max&interval=1d&events=div%2Csplit&includeAdjustedClose=true`;
+      // Note: "range=max" makes Yahoo silently downgrade to monthly bars, so request an explicit
+      // daily window via period1/period2 instead.
+      const period2 = Math.floor(Date.now() / 1000);
+      const period1 = period2 - 25 * 365 * 86400;
+      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${period1}&period2=${period2}&interval=1d&events=div%2Csplit&includeAdjustedClose=true`;
       const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, next: { revalidate: 3600 } });
       if (res.status === 404) throw new Error(`Unknown ticker "${symbol}"`);
       if (!res.ok) throw new Error(`Yahoo HTTP ${res.status}`);
@@ -97,16 +101,18 @@ export async function fetchStooq(symbol: string): Promise<History> {
 }
 
 export async function fetchTiingo(symbol: string, key: string): Promise<History> {
-  const res = await fetch(
-    `https://api.tiingo.com/tiingo/daily/${encodeURIComponent(symbol.toLowerCase())}/prices?startDate=1990-01-01&token=${encodeURIComponent(key)}`,
-    { headers: { "Content-Type": "application/json" }, next: { revalidate: 3600 } },
-  );
-  if (!res.ok) throw new Error(`Tiingo HTTP ${res.status}`);
+  const t = encodeURIComponent(symbol.toLowerCase().replace(".", "-"));
+  const headers = { "Content-Type": "application/json", Authorization: `Token ${key}` };
+  const [res, metaRes] = await Promise.all([
+    fetch(`https://api.tiingo.com/tiingo/daily/${t}/prices?startDate=${startDate()}&resampleFreq=daily`, { headers, cache: "no-store" }),
+    fetch(`https://api.tiingo.com/tiingo/daily/${t}`, { headers, next: { revalidate: 86400 } }).catch(() => null),
+  ]);
+  if (res.status === 404) throw new Error(`Unknown ticker "${symbol}"`);
+  if (res.status === 401 || res.status === 403) throw new Error("Tiingo rejected the API key (check TIINGO_API_KEY)");
+  if (res.status === 429) throw new Error("Tiingo rate limit reached (free tier: 50 tickers per hour, 1,000 requests per day)");
+  if (!res.ok) throw new Error(`Tiingo HTTP ${res.status}: ${(await res.text()).slice(0, 120)}`);
   const rows = (await res.json()) as {
     date: string;
-    adjOpen: number;
-    adjHigh: number;
-    adjLow: number;
     close: number;
     adjClose: number;
     volume: number;
@@ -114,6 +120,13 @@ export async function fetchTiingo(symbol: string, key: string): Promise<History>
     high: number;
     low: number;
   }[];
+  if (!Array.isArray(rows)) throw new Error("Tiingo returned an unexpected response");
+  let name = symbol.toUpperCase();
+  try {
+    if (metaRes?.ok) name = ((await metaRes.json()) as { name?: string }).name || name;
+  } catch {
+    /* name is optional */
+  }
   const bars: Bar[] = rows.map((r) => ({
     date: r.date.slice(0, 10),
     open: r.open,
@@ -123,27 +136,76 @@ export async function fetchTiingo(symbol: string, key: string): Promise<History>
     adjClose: r.adjClose,
     volume: r.volume,
   }));
-  return { symbol: symbol.toUpperCase(), name: symbol.toUpperCase(), currency: "USD", source: "Tiingo", bars: clean(bars) };
+  return { symbol: symbol.toUpperCase(), name, currency: "USD", source: "Tiingo", bars: clean(bars) };
 }
 
-export async function fetchHistory(symbol: string): Promise<History> {
+function startDate(): string {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - 25);
+  return d.toISOString().slice(0, 10);
+}
+
+export const MIN_BARS = 800;
+
+/** Median gap in calendar days between consecutive bars (≈1.4 for daily data, ≈30 for monthly). */
+export function medianGapDays(bars: Bar[]): number {
+  const gaps: number[] = [];
+  for (let i = Math.max(1, bars.length - 300); i < bars.length; i++) {
+    gaps.push((Date.parse(bars[i].date) - Date.parse(bars[i - 1].date)) / 86400000);
+  }
+  gaps.sort((a, b) => a - b);
+  return gaps.length ? gaps[Math.floor(gaps.length / 2)] : NaN;
+}
+
+/** Why a history is unusable for the analysis, or null if it is fine. */
+export function problemWith(h: History): string | null {
+  if (h.bars.length < 30) return `only ${h.bars.length} bars`;
+  const gap = medianGapDays(h.bars);
+  if (!(gap <= 4)) return `data is not daily (median gap ${gap.toFixed(0)} days)`;
+  if (h.bars.length < MIN_BARS) return `only ${h.bars.length} daily bars`;
+  return null;
+}
+
+export interface Attempt {
+  source: string;
+  ok: boolean;
+  bars?: number;
+  first?: string;
+  last?: string;
+  medianGapDays?: number;
+  error?: string;
+}
+
+export function sources(symbol: string): [string, () => Promise<History>][] {
+  const key = process.env.TIINGO_API_KEY?.trim();
+  const list: [string, () => Promise<History>][] = [];
+  // Tiingo first when a key is configured: it is an official API and returns full daily history.
+  if (key) list.push(["Tiingo", () => fetchTiingo(symbol, key)]);
+  list.push(["Yahoo", () => fetchYahoo(symbol)], ["Stooq", () => fetchStooq(symbol)]);
+  return list;
+}
+
+export async function fetchHistory(symbol: string, log?: Attempt[]): Promise<History> {
   const errors: string[] = [];
-  const attempts: [string, () => Promise<History>][] = [
-    ["Yahoo", () => fetchYahoo(symbol)],
-    ["Stooq", () => fetchStooq(symbol)],
-  ];
-  const key = process.env.TIINGO_API_KEY;
-  if (key) attempts.splice(1, 0, ["Tiingo", () => fetchTiingo(symbol, key)]);
-  for (const [name, fn] of attempts) {
+  let best: History | null = null;
+  let unknown = false;
+  for (const [name, fn] of sources(symbol)) {
     try {
       const h = await fn();
-      if (h.bars.length >= 30) return h;
-      errors.push(`${name}: too little data`);
+      const problem = problemWith(h);
+      log?.push({ source: name, ok: !problem, bars: h.bars.length, first: h.bars[0]?.date, last: h.bars.at(-1)?.date, medianGapDays: medianGapDays(h.bars), error: problem ?? undefined });
+      if (!problem) return h;
+      errors.push(`${name}: ${problem}`);
+      if (medianGapDays(h.bars) <= 4 && (!best || h.bars.length > best.bars.length)) best = h;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (msg.startsWith("Unknown ticker")) throw e;
+      log?.push({ source: name, ok: false, error: msg });
+      if (msg.startsWith("Unknown ticker")) unknown = true;
       errors.push(`${name}: ${msg}`);
     }
   }
+  // A genuinely young stock: return the longest daily history we found and let the UI explain.
+  if (best) return best;
+  if (unknown) throw new Error(`Unknown ticker "${symbol}"`);
   throw new Error(`Could not load data for "${symbol}". ${errors.join("; ")}`);
 }
