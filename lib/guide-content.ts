@@ -153,6 +153,74 @@ export const GUIDE: GuideSection[] = [
     ],
   },
 
+  /* ------------------------------------------------------------------ screener */
+  {
+    id: "screener-section",
+    title: "Nasdaq 100 screener",
+    intro: "The Screener tab runs every Nasdaq 100 stock through the forecast cone and ranks them, so you can spot stocks whose current setup looks better than usual.",
+    entries: [
+      {
+        id: "screener",
+        title: "How the screener works",
+        tagline: "The same models as the detail page, run on all Nasdaq 100 stocks and ranked by horizon.",
+        what: [
+          "For each stock, the server downloads daily prices (Yahoo Finance first, then Stooq, then Tiingo, so the screen doesn't use up the free Tiingo quota) and runs all signals, GARCH, the HMM, the ML model and the signal fusion on the last 12 years of data. The browser asks for the stocks in small batches and fills the table as results arrive.",
+          "Results are cached on Vercel's servers for 6 hours. The first visitor of the day waits up to about a minute; later visits load almost instantly. Prices are end-of-day.",
+          "Index membership changes, usually every December. The list of tickers lives in lib/universe.ts and may need an update.",
+        ],
+        pitfalls: [
+          "Survivorship bias: the screen uses today's constituents for the whole history. Stocks that fell out of the index (often after doing badly) are missing, which flatters the historical numbers, including the cross-sectional check.",
+        ],
+      },
+      {
+        id: "screener-columns",
+        title: "Screener columns",
+        tagline: "What each column of the ranking table means.",
+        what: [
+          "Chance of a rise: the probability that the price is higher at the horizon, from the forecast cone. 'Usual' is the same probability using only the stock's normal drift.",
+          "Expected / median: the average and median price change implied by the cone. The average is above the median because gains compound and big up moves pull the mean up.",
+          "90% range: the 5th and 95th percentile price change, the band the price should stay inside 9 times out of 10.",
+          "Risk-adjusted outlook: the expected log return divided by its forecast volatility. Comparable across calm and volatile stocks, like a Sharpe ratio for the horizon.",
+          "Signal tilt: how much today's combined signals move the expectation away from the stock's usual drift, in units of volatility. This is the part that reflects the current setup rather than the stock's history.",
+          "Signal skill: whether the combined signal predicted this stock's better- or worse-than-usual returns in the walk-forward test (IC > 0, p < 0.05).",
+          "Bands held: how often the cone's 90% band contained the outcome in the walk-forward test (target 90%).",
+        ],
+        read: [
+          "Click a column header to sort. Blue cells are above typical, red below. The colour scales are fixed (not relative to today's list), so a mostly blue column means most stocks look above typical.",
+        ],
+      },
+      {
+        id: "favourable-setup",
+        title: "Favourable setup",
+        tagline: "A strict filter for stocks where several conditions line up.",
+        what: [
+          "A stock is flagged when three things hold at the selected horizon: the combined signal tilts upward; that combined signal has shown statistically significant skill for this stock; and the chance of a rise is at least 55%.",
+        ],
+        pitfalls: [
+          "With about 100 stocks tested, two or three will show 'skill' at p < 0.05 purely by chance. A flag is a reason to open the detail page and look closer, not a buy signal.",
+        ],
+      },
+      {
+        id: "cross-sectional-check",
+        title: "Did the ranking work? (cross-sectional check)",
+        tagline: "Tests the ranking itself, not each stock on its own.",
+        formula: "Each month-end: rank stocks by the selected metric (walk-forward value at the time) and by their realised return over the horizon.\nRank IC = correlation of the two rankings;  spread = average return of top fifth − bottom fifth",
+        what: [
+          "A per-stock forecast can be well calibrated while the ranking across stocks is useless, and vice versa. So the screener runs a separate check. It reconstructs, for every past month-end, what the screen would have shown using only data available then, and asks whether the stocks it ranked highest actually did better than the ones it ranked lowest over the following period.",
+          "The rank IC (information coefficient) is the average correlation between predicted and realised rankings. Values around 0.02–0.05 are typical of useful cross-sectional signals in professional quant investing. The top-minus-bottom spread shows what that meant in returns. The p-value accounts for overlapping periods at longer horizons.",
+          "'Chance of a rise', 'Risk-adjusted outlook' and 'Expected return' are all checked using the risk-adjusted outlook, which orders stocks almost the same way. 'Signal tilt' is checked on its own.",
+        ],
+        read: [
+          "If the check shows no clear evidence, the ranking is not reliably better than random. Use the screen to find interesting charts, not to pick winners.",
+          "Rankings by chance of a rise largely reward past winners, which is a momentum bet. Momentum has historically worked across stocks over 3–12 months but suffers sharp crashes when markets turn.",
+        ],
+        pitfalls: [
+          "Survivorship bias (see above) and the short history of some stocks make the check optimistic. It covers only stocks that are in the index today.",
+        ],
+      },
+    ],
+  },
+
   /* ------------------------------------------------------------------ 2 */
   {
     id: "data-section",

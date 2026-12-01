@@ -176,20 +176,24 @@ export interface Attempt {
   error?: string;
 }
 
-export function sources(symbol: string): [string, () => Promise<History>][] {
+export function sources(symbol: string, preferFree = false): [string, () => Promise<History>][] {
   const key = process.env.TIINGO_API_KEY?.trim();
-  const list: [string, () => Promise<History>][] = [];
-  // Tiingo first when a key is configured: it is an official API and returns full daily history.
-  if (key) list.push(["Tiingo", () => fetchTiingo(symbol, key)]);
-  list.push(["Yahoo", () => fetchYahoo(symbol)], ["Stooq", () => fetchStooq(symbol)]);
-  return list;
+  const tiingo: [string, () => Promise<History>] | null = key ? ["Tiingo", () => fetchTiingo(symbol, key)] : null;
+  const free: [string, () => Promise<History>][] = [
+    ["Yahoo", () => fetchYahoo(symbol)],
+    ["Stooq", () => fetchStooq(symbol)],
+  ];
+  // Single-stock lookups use Tiingo first (official API, full daily history). The screener prefers the
+  // free sources so 100 tickers don't exhaust Tiingo's free quota (about 50 requests per hour).
+  if (!tiingo) return free;
+  return preferFree ? [...free, tiingo] : [tiingo, ...free];
 }
 
-export async function fetchHistory(symbol: string, log?: Attempt[]): Promise<History> {
+export async function fetchHistory(symbol: string, log?: Attempt[], { preferFree = false } = {}): Promise<History> {
   const errors: string[] = [];
   let best: History | null = null;
   let unknown = false;
-  for (const [name, fn] of sources(symbol)) {
+  for (const [name, fn] of sources(symbol, preferFree)) {
     try {
       const h = await fn();
       const problem = problemWith(h);

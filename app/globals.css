@@ -178,3 +178,17 @@ table.signals td:nth-child(3) { min-width: 150px; }
 details.weights { margin-top: 10px; }
 details.weights summary { cursor: pointer; color: var(--accent-ink); font-size: 14px; }
 tr.muted td { color: var(--ink2); }
+
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--ink); }
+.progress { position: relative; background: var(--neutral-bg); border-radius: 8px; height: 30px; margin: 12px 0; overflow: hidden; }
+.progress .bar { position: absolute; inset: 0 auto 0 0; background: var(--bull-bg); transition: width 0.3s; }
+.progress span { position: relative; line-height: 30px; padding: 0 12px; font-size: 13px; color: var(--ink2); }
+input.filter { padding: 5px 10px; border: 1px solid var(--line2); border-radius: 8px; font: inherit; font-size: 13px; }
+a.tk { font-weight: 700; text-decoration: none; }
+a.tk:hover { text-decoration: underline; }
+.ellip { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.screen { min-width: 1100px; }
+table.screen td { vertical-align: middle; }
+.grid3 .stat { margin-bottom: 8px; }
+.ellip { max-width: 150px; }

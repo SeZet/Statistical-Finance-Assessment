@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { SYMBOL_RE, fetchHistory } from "@/lib/data";
+import { syntheticBars } from "@/lib/demo";
+import { screenStock, type ScreenRow } from "@/lib/screen";
+
+export const runtime = "nodejs";
+// Each request screens a handful of tickers; the browser fans out over the whole index.
+export const maxDuration = 60;
+
+const MAX_PER_REQUEST = 6;
+
+export async function GET(req: NextRequest) {
+  const symbols = (req.nextUrl.searchParams.get("symbols") || "")
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+  if (!symbols.length || symbols.length > MAX_PER_REQUEST || !symbols.every((s) => SYMBOL_RE.test(s))) {
+    return NextResponse.json({ error: `Pass 1–${MAX_PER_REQUEST} valid tickers in ?symbols=` }, { status: 400 });
+  }
+  const results = await Promise.all(
+    symbols.map(async (symbol): Promise<{ symbol: string; row?: ScreenRow; error?: string }> => {
+      try {
+        if (symbol.startsWith("DEMO")) {
+          const seed = Number(symbol.slice(4)) || 42;
+          return { symbol, row: screenStock(symbol, `Synthetic demo stock ${seed}`, "Synthetic", syntheticBars(3100, seed)) };
+        }
+        const h = await fetchHistory(symbol, undefined, { preferFree: true });
+        if (h.bars.length < 800) return { symbol, error: `Only ${h.bars.length} trading days of history` };
+        return { symbol, row: screenStock(h.symbol, h.name, h.source, h.bars) };
+      } catch (e) {
+        return { symbol, error: e instanceof Error ? e.message : String(e) };
+      }
+    }),
+  );
+  // Cache at Vercel's edge for 6 hours (serve stale for a day while refreshing) so later visitors
+  // get the screen instantly and the data sources are not hit again.
+  return NextResponse.json(
+    { generatedAt: new Date().toISOString(), results },
+    { headers: { "Cache-Control": "public, s-maxage=21600, stale-while-revalidate=86400" } },
+  );
+}
