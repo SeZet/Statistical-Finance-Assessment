@@ -1,4 +1,4 @@
-// Compact per-stock summary for the Nasdaq-100 screener. Runs the same models as the detail page
+// Compact per-stock summary for the index screeners. Runs the same models as the detail page
 // (signals, GARCH, HMM, ML, forecast cone) on a shorter window so a whole index fits in a few requests.
 import { buildModels, type Bar } from "./analyze";
 import type { FanSnapshot } from "./forecast";
@@ -26,6 +26,7 @@ export interface ScreenRow {
   symbol: string;
   name: string;
   source: string;
+  currency: string;
   lastDate: string;
   lastPrice: number;
   bars: number;
@@ -34,13 +35,14 @@ export interface ScreenRow {
   horizons: ScreenHorizon[];
 }
 
-export function screenStock(symbol: string, name: string, source: string, bars: Bar[]): ScreenRow {
+export function screenStock(symbol: string, name: string, source: string, bars: Bar[], currency = "USD"): ScreenRow {
   const m = buildModels(bars, { maxBars: SCREEN_BARS });
   const last = m.fan.lastPrice;
   return {
     symbol,
     name,
     source,
+    currency,
     lastDate: m.fan.lastDate,
     lastPrice: last,
     bars: m.prices.length,
@@ -67,3 +69,68 @@ export function screenStock(symbol: string, name: string, source: string, bars: 
 }
 
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+// ---- Compact wire format ----
+// The month-end history makes up most of a row (≈150 months × 4 horizons). For a 500-stock index the
+// plain JSON would be ~15 MB, so the API sends shared dates plus integer arrays (value × 1000).
+
+export interface CompactHorizon extends Omit<ScreenHorizon, "history"> {
+  /** index into CompactRow.d of the first snapshot */
+  o: number;
+  s: (number | null)[];
+  t: (number | null)[];
+  r: (number | null)[];
+}
+
+export interface CompactRow extends Omit<ScreenRow, "horizons"> {
+  d: string[];
+  horizons: CompactHorizon[];
+}
+
+const k = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) : 0);
+const r3 = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
+
+export function compactRow(row: ScreenRow): CompactRow {
+  const dates = [...new Set(row.horizons.flatMap((h) => h.history.map((x) => x.d)))].sort();
+  const pos = new Map(dates.map((d, i) => [d, i]));
+  return {
+    ...row,
+    d: dates,
+    horizons: row.horizons.map(({ history, ...h }) => {
+      const o = history.length ? pos.get(history[0].d)! : 0;
+      // history is contiguous month-ends; fill any gap with nulls so indices stay aligned
+      const n = history.length ? pos.get(history[history.length - 1].d)! - o + 1 : 0;
+      const s: (number | null)[] = new Array(n).fill(null);
+      const t: (number | null)[] = new Array(n).fill(null);
+      const r: (number | null)[] = new Array(n).fill(null);
+      for (const x of history) {
+        const i = pos.get(x.d)! - o;
+        s[i] = k(x.score);
+        t[i] = k(x.tilt);
+        r[i] = x.real === null ? null : k(x.real);
+      }
+      const out = { ...h, o, s, t, r };
+      for (const key of ["pUp", "pUpBaseline", "medianRet", "expectedRet", "downside", "upside", "riskAdj", "tiltZ", "ic", "icP", "in90"] as const) {
+        out[key] = key === "icP" ? Number(h.icP.toPrecision(3)) : r4(h[key]);
+      }
+      return out;
+    }),
+    lastPrice: r3(row.lastPrice),
+    volAnnual: r4(row.volAnnual),
+    regimeTurbulent: r3(row.regimeTurbulent),
+  };
+}
+
+export function expandRow(c: CompactRow): ScreenRow {
+  const { d, horizons, ...rest } = c;
+  return {
+    ...rest,
+    currency: rest.currency || "USD",
+    horizons: horizons.map(({ o, s, t, r, ...h }) => ({
+      ...h,
+      history: s.flatMap((si, i) =>
+        si === null || t[i] === null ? [] : [{ d: d[o + i], score: si / 1000, tilt: t[i]! / 1000, real: r[i] === null ? null : r[i]! / 1000 }],
+      ),
+    })),
+  };
+}

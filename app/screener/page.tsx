@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HORIZON_LABELS } from "@/lib/analyze";
 import { crossSectionCheck } from "@/lib/crossSection";
 import { fmtNum, fmtP, fmtPct, fmtPrice } from "@/lib/format";
-import { SCREEN_HORIZONS, type ScreenHorizon, type ScreenRow } from "@/lib/screen";
+import { currencySign } from "@/lib/markets";
+import { SCREEN_HORIZONS, expandRow, type CompactRow, type ScreenHorizon, type ScreenRow } from "@/lib/screen";
 import { isNum } from "@/lib/stats";
-import { NASDAQ_100, NASDAQ_100_AS_OF } from "@/lib/universe";
+import { INDICES, indexById, type IndexId, type Member } from "@/lib/universe";
 import { Badge, Card, Info, Seg } from "@/components/ui";
 
 type SortKey = "pUp" | "riskAdj" | "tiltZ" | "expectedRet" | "downside" | "symbol";
@@ -20,7 +21,19 @@ const SORTS: { v: SortKey; l: string }[] = [
 ];
 
 const BATCH = 5;
-const CONCURRENCY = 5;
+const CONCURRENCY = 8;
+
+interface IndexState {
+  rows: Record<string, ScreenRow>;
+  errors: Record<string, string>;
+  done: number;
+  total: number;
+  running: boolean;
+  listSource: string;
+  listWarning?: string;
+}
+
+const EMPTY: IndexState = { rows: {}, errors: {}, done: 0, total: 0, running: false, listSource: "" };
 
 const hasSkill = (h: ScreenHorizon) => h.ic > 0 && h.icP < 0.05;
 /** A "favourable setup": the combined signal tilts up, has shown skill for this stock, and the chance of a rise is at least 55%. */
@@ -36,53 +49,97 @@ function tint(x: number, mid: number, span: number): React.CSSProperties {
 }
 
 export default function Screener() {
-  const [rows, setRows] = useState<Record<string, ScreenRow>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [done, setDone] = useState(0);
-  const [running, setRunning] = useState(false);
+  const [index, setIndex] = useState<IndexId>("ndx");
+  const [states, setStates] = useState<Partial<Record<IndexId, IndexState>>>({});
   const [h, setH] = useState(20);
   const [sort, setSort] = useState<SortKey>("pUp");
   const [desc, setDesc] = useState(true);
   const [onlySkill, setOnlySkill] = useState(false);
   const [query, setQuery] = useState("");
-  const started = useRef(false);
-  const [total, setTotal] = useState(NASDAQ_100.length);
+  const started = useRef<Set<IndexId>>(new Set());
+  const def = indexById(index);
+  const st = states[index] ?? EMPTY;
+  const { rows, errors, done, total, running } = st;
 
-  async function run() {
-    setRunning(true);
-    setRows({});
-    setErrors({});
-    setDone(0);
-    // ?demo=1 screens 30 synthetic random-walk stocks (useful for testing without market data)
-    const universe = new URLSearchParams(window.location.search).get("demo") ? Array.from({ length: 30 }, (_, i) => `DEMO${i + 1}`) : NASDAQ_100;
-    setTotal(universe.length);
+  const patch = (id: IndexId, f: (s: IndexState) => Partial<IndexState>) =>
+    setStates((all) => {
+      const cur = all[id] ?? EMPTY;
+      return { ...all, [id]: { ...cur, ...f(cur) } };
+    });
+
+  async function loadUniverse(id: IndexId, demo: boolean): Promise<{ members: Member[]; source: string; warning?: string }> {
+    if (demo) {
+      const suffix = indexById(id).currency === "EUR" ? ".DE" : "";
+      const n = id === "spx" ? 60 : 30;
+      return { members: Array.from({ length: n }, (_, i) => ({ symbol: `DEMO${i + 1}${suffix}`, name: `Synthetic demo stock ${i + 1}` })), source: "Synthetic demo list" };
+    }
+    try {
+      const res = await fetch(`/api/universe?index=${id}`);
+      const json = (await res.json()) as { members?: Member[]; source?: string; warning?: string };
+      if (res.ok && json.members?.length) return { members: json.members, source: json.source ?? "", warning: json.warning };
+      throw new Error(`HTTP ${res.status}`);
+    } catch (e) {
+      const d = indexById(id);
+      return { members: d.fallback, source: `Built-in list (${d.fallbackAsOf})`, warning: `Could not load the constituent list (${e instanceof Error ? e.message : e}); using the built-in list.` };
+    }
+  }
+
+  async function run(id: IndexId, only?: string[]) {
+    const demo = !!new URLSearchParams(window.location.search).get("demo");
+    patch(id, () => ({ running: true, ...(only ? { done: 0, total: only.length } : { rows: {}, errors: {}, done: 0, total: 0 }) }));
+    let symbols: string[];
+    if (only) symbols = only;
+    else {
+      const u = await loadUniverse(id, demo);
+      symbols = u.members.map((m) => m.symbol);
+      patch(id, () => ({ total: symbols.length, listSource: u.source, listWarning: u.warning }));
+    }
+    // Sorted, fixed-size batches give identical request URLs for every visitor, so Vercel's cache is reused.
+    const sorted = [...symbols].sort();
     const batches: string[][] = [];
-    for (let i = 0; i < universe.length; i += BATCH) batches.push(universe.slice(i, i + BATCH));
+    for (let i = 0; i < sorted.length; i += BATCH) batches.push(sorted.slice(i, i + BATCH));
     let next = 0;
     const worker = async () => {
       while (next < batches.length) {
         const b = batches[next++];
         try {
-          const res = await fetch(`/api/screen?symbols=${b.join(",")}`);
-          const json = (await res.json()) as { results?: { symbol: string; row?: ScreenRow; error?: string }[]; error?: string };
+          const res = await fetch(`/api/screen?symbols=${b.map(encodeURIComponent).join(",")}`);
+          const json = (await res.json()) as { results?: { symbol: string; row?: CompactRow; error?: string }[]; error?: string };
           if (!res.ok || !json.results) throw new Error(json.error || `HTTP ${res.status}`);
-          setRows((r) => ({ ...r, ...Object.fromEntries(json.results!.filter((x) => x.row).map((x) => [x.symbol, x.row!])) }));
-          setErrors((e) => ({ ...e, ...Object.fromEntries(json.results!.filter((x) => x.error).map((x) => [x.symbol, x.error!])) }));
+          const ok = json.results.filter((x) => x.row);
+          const bad = json.results.filter((x) => x.error);
+          patch(id, (s) => {
+            const errs = { ...s.errors };
+            for (const x of ok) delete errs[x.symbol];
+            return {
+              rows: { ...s.rows, ...Object.fromEntries(ok.map((x) => [x.symbol, expandRow(x.row!)])) },
+              errors: { ...errs, ...Object.fromEntries(bad.map((x) => [x.symbol, x.error!])) },
+            };
+          });
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          setErrors((er) => ({ ...er, ...Object.fromEntries(b.map((s) => [s, msg])) }));
+          patch(id, (s) => ({ errors: { ...s.errors, ...Object.fromEntries(b.map((x) => [x, msg])) } }));
         }
-        setDone((d) => d + b.length);
+        patch(id, (s) => ({ done: s.done + b.length }));
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-    setRunning(false);
+    patch(id, () => ({ running: false }));
+  }
+
+  function select(id: IndexId) {
+    setIndex(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("index", id);
+    window.history.replaceState(null, "", url);
+    if (!started.current.has(id)) {
+      started.current.add(id);
+      run(id);
+    }
   }
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    run();
+    select(indexById(new URLSearchParams(window.location.search).get("index")).id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -131,12 +188,26 @@ export default function Screener() {
   return (
     <main className="container">
       <section className="hero">
-        <h1>Nasdaq 100 screener</h1>
+        <h1>Index screeners</h1>
         <p className="lead">
-          Every Nasdaq 100 stock run through the same combined forecast as the detail page, ranked by its outlook for the next 4 weeks, 6 weeks,
+          Every stock of an index run through the same combined forecast as the detail page, ranked by its outlook for the next 4 weeks, 6 weeks,
           12 weeks or half a year. Click a ticker for the full analysis. <Info anchor="screener" label="How the screener works" />
         </p>
       </section>
+
+      <nav className="tabs" aria-label="Index">
+        {INDICES.map((x) => (
+          <button key={x.id} className={x.id === index ? "on" : ""} onClick={() => select(x.id)}>
+            {x.short}
+            {states[x.id]?.running ? " …" : ""}
+          </button>
+        ))}
+      </nav>
+      <p className="muted small">
+        {def.blurb} Prices in {def.currency === "EUR" ? "euros" : "US dollars"}. <Info anchor={`index-${def.id}`} label={`About the ${def.name} screener`} />
+        {st.listSource && <> · Constituents: {st.listSource}</>}
+      </p>
+      {st.listWarning && <div className="callout small">{st.listWarning}</div>}
 
       <div className="callout">
         <b>Read rankings with care.</b> A stock ranks high on &ldquo;chance of a rise&rdquo; mostly because it has risen a lot in the past,
@@ -162,11 +233,14 @@ export default function Screener() {
         <input className="filter" placeholder="Filter ticker or name" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
-      {(running || done < total) && (
+      {(running || done < total || !total) && (
         <div className="progress">
-          <div className="bar" style={{ width: `${(100 * done) / total}%` }} />
+          <div className="bar" style={{ width: `${total ? (100 * done) / total : 0}%` }} />
           <span>
-            Screening {done} / {total} stocks… The first run of the day takes up to a minute; results are then cached for 6 hours.
+            {total ? `Screening ${done} / ${total} stocks…` : "Loading the constituent list…"}{" "}
+            {total > 150
+              ? "The first run of the day takes a few minutes for an index this size; results are then cached for 6 hours."
+              : "The first run of the day takes up to a minute; results are then cached for 6 hours."}
           </span>
         </div>
       )}
@@ -202,7 +276,7 @@ export default function Screener() {
         </div>
       </div>
 
-      <Card title={`Ranking for the next ${HORIZON_LABELS[h]}`} anchor="screener-columns" sub={`${table.length} stocks · constituents as of ${NASDAQ_100_AS_OF}`}>
+      <Card title={`Ranking for the next ${HORIZON_LABELS[h]}`} anchor="screener-columns" sub={`${def.name} · ${table.length} stocks`}>
         <div className="scroll">
           <table className="screen">
             <thead>
@@ -226,12 +300,15 @@ export default function Screener() {
                 <tr key={r.symbol}>
                   <td className="r muted">{i + 1}</td>
                   <td>
-                    <Link href={`/?t=${r.symbol}`} className="tk">
+                    <Link href={`/?t=${encodeURIComponent(r.symbol)}`} className="tk">
                       {r.symbol}
                     </Link>
                     <div className="muted small ellip">{r.name}</div>
                   </td>
-                  <td className="r">{fmtPrice(r.lastPrice)}</td>
+                  <td className="r">
+                    {currencySign(r.currency)}
+                    {fmtPrice(r.lastPrice)}
+                  </td>
                   <td className="r" style={tint(hz.pUp, 0.55, 0.15)}>
                     <b>{fmtPct(hz.pUp, 0)}</b>
                     <div className="muted small">usual {fmtPct(hz.pUpBaseline, 0)}</div>
@@ -275,8 +352,8 @@ export default function Screener() {
               ))}
             </ul>
             {!running && (
-              <button className="link" onClick={run}>
-                Run the screen again
+              <button className="link" onClick={() => run(index, Object.keys(errors))}>
+                Retry the {Object.keys(errors).length} failed stock(s)
               </button>
             )}
           </details>

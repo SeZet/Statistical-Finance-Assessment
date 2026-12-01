@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SYMBOL_RE, fetchHistory } from "@/lib/data";
 import { syntheticBars } from "@/lib/demo";
-import { screenStock, type ScreenRow } from "@/lib/screen";
+import { currencyOf } from "@/lib/markets";
+import { compactRow, screenStock, type CompactRow } from "@/lib/screen";
 
 export const runtime = "nodejs";
 // Each request screens a handful of tickers; the browser fans out over the whole index.
@@ -18,15 +19,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: `Pass 1–${MAX_PER_REQUEST} valid tickers in ?symbols=` }, { status: 400 });
   }
   const results = await Promise.all(
-    symbols.map(async (symbol): Promise<{ symbol: string; row?: ScreenRow; error?: string }> => {
+    symbols.map(async (symbol): Promise<{ symbol: string; row?: CompactRow; error?: string }> => {
       try {
         if (symbol.startsWith("DEMO")) {
-          const seed = Number(symbol.slice(4)) || 42;
-          return { symbol, row: screenStock(symbol, `Synthetic demo stock ${seed}`, "Synthetic", syntheticBars(3100, seed)) };
+          // DEMO<n> = synthetic random walk; a suffix such as DEMO3.DE marks it as a euro listing
+          const seed = parseInt(symbol.slice(4), 10) || 42;
+          return { symbol, row: compactRow(screenStock(symbol, `Synthetic demo stock ${seed}`, "Synthetic", syntheticBars(3100, seed), currencyOf(symbol))) };
         }
         const h = await fetchHistory(symbol, undefined, { preferFree: true });
         if (h.bars.length < 800) return { symbol, error: `Only ${h.bars.length} trading days of history` };
-        return { symbol, row: screenStock(h.symbol, h.name, h.source, h.bars) };
+        return { symbol, row: compactRow(screenStock(symbol, h.name, h.source, h.bars, h.currency || "USD")) };
       } catch (e) {
         return { symbol, error: e instanceof Error ? e.message : String(e) };
       }

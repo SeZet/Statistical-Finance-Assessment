@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { crossSectionCheck } from "@/lib/crossSection";
-import { screenStock, SCREEN_HORIZONS, type ScreenRow } from "@/lib/screen";
+import { compactRow, expandRow, screenStock, SCREEN_HORIZONS, type ScreenRow } from "@/lib/screen";
 import { rng } from "@/lib/stats";
 import { syntheticBars } from "./helpers";
 
@@ -11,6 +11,7 @@ function fakeRows(predictive: boolean, seed: number): ScreenRow[] {
     symbol: `S${k}`,
     name: "",
     source: "",
+    currency: "USD",
     lastDate: "",
     lastPrice: 1,
     bars: 3000,
@@ -56,5 +57,32 @@ describe("screenStock", () => {
       expect(h.history.length).toBeGreaterThan(50);
     }
     expect(ms).toBeLessThan(5000);
+  });
+});
+
+describe("compact wire format", () => {
+  it("round-trips a screened row and is much smaller", () => {
+    const row = screenStock("SAP.DE", "SAP", "Synthetic", syntheticBars(3200, 9), "EUR");
+    const c = compactRow(row);
+    const back = expandRow(JSON.parse(JSON.stringify(c)));
+    expect(back.currency).toBe("EUR");
+    expect(JSON.stringify(c).length).toBeLessThan(JSON.stringify(row).length * 0.5);
+    for (let i = 0; i < row.horizons.length; i++) {
+      const a = row.horizons[i];
+      const b = back.horizons[i];
+      expect(b.horizon).toBe(a.horizon);
+      expect(b.pUp).toBeCloseTo(a.pUp, 3);
+      expect(b.history.length).toBe(a.history.length);
+      expect(b.history.map((x) => x.d)).toEqual(a.history.map((x) => x.d));
+      for (let j = 0; j < a.history.length; j += 7) {
+        expect(b.history[j].score).toBeCloseTo(a.history[j].score, 2);
+        expect(b.history[j].real === null).toBe(a.history[j].real === null);
+      }
+    }
+    // cross-sectional statistics are unaffected by the rounding
+    const rows = [1, 2, 3, 4, 5, 6].map((k) => screenStock(`D${k}`, "", "", syntheticBars(3100, k)));
+    const c1 = crossSectionCheck(rows, 20, "score", 5)!;
+    const c2 = crossSectionCheck(rows.map((r) => expandRow(compactRow(r))), 20, "score", 5)!;
+    expect(c2.meanRankIc).toBeCloseTo(c1.meanRankIc, 2);
   });
 });
