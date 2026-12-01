@@ -1,7 +1,7 @@
 # Statistical Stock Assessment
 
 A website that assesses a US stock's past performance and tests a dozen statistical approaches for
-short-term (5, 10 and 20 trading day) direction, honestly: walk-forward, after costs, against
+short-term to medium-term direction (10, 20, 30, 60 and 126 trading days, i.e. 2, 4, 6 and 12 weeks and half a year), honestly: walk-forward, after costs, against
 buy-and-hold, with a correction for multiple testing. It includes an in-app help guide (`/guide`) that
 explains every indicator, model and metric in plain language.
 

@@ -105,7 +105,7 @@ describe("walk-forward integrity", () => {
     const report = buildReport("SYN", "Synthetic", bars, bars, models, { costBps: 5 });
     const tests = report.signals.flatMap((s) => HORIZONS.map((h) => s.byHorizon[h].backtest));
     const strong = tests.filter((t) => t.verdict === "Evidence of edge").length;
-    expect(tests.length).toBe(36);
+    expect(tests.length).toBe(60);
     expect(strong).toBeLessThanOrEqual(2);
   });
 });
@@ -119,7 +119,7 @@ describe("full report", () => {
     const report = buildReport("SYN", "Synthetic", bars, bars, models, { costBps: 5 });
     const t2 = performance.now();
     console.log(`models ${(t1 - t0).toFixed(0)} ms, backtests ${(t2 - t1).toFixed(0)} ms`);
-    expect(report.summaries).toHaveLength(3);
+    expect(report.summaries).toHaveLength(5);
     expect(Number.isFinite(report.perf.cagr)).toBe(true);
     expect(Number.isFinite(report.models.garch.currentVolAnnual)).toBe(true);
     for (const s of report.summaries) expect(s.mlProb).toBeGreaterThan(0);
@@ -133,5 +133,14 @@ describe("full report", () => {
         expect(Number.isFinite(b.buyHold.cagr)).toBe(true);
       }
     }
+  });
+});
+
+describe("short history", () => {
+  it("does not crash when long horizons have no test period", () => {
+    const bars = syntheticBars(900, 9);
+    const models = buildModels(bars);
+    const report = buildReport("SYN", "Synthetic", bars, bars, models, {});
+    expect(report.summaries).toHaveLength(5);
   });
 });

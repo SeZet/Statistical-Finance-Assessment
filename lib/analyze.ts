@@ -56,7 +56,16 @@ export interface Bar {
   volume: number;
 }
 
-export const HORIZONS = [5, 10, 20];
+export const HORIZONS = [10, 20, 30, 60, 126];
+/** Plain-language names for each horizon (in trading days). */
+export const HORIZON_LABELS: Record<number, string> = {
+  10: "2 weeks",
+  20: "4 weeks",
+  30: "6 weeks",
+  60: "12 weeks",
+  126: "half a year",
+};
+export const horizonLabel = (h: number) => `${h} trading days (${HORIZON_LABELS[h] ?? `${h} days`})`;
 export const MAX_BARS = 252 * 20; // analyse at most the last 20 years
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -509,7 +518,7 @@ export function summarise(models: Models, reports: SignalReport[]): HorizonSumma
     const base = reports[0].byHorizon[h].reading.uncondUpRate;
     let headline: string;
     if (!sBull.length && !sBear.length) {
-      headline = `No signal with a statistically supported track record points either way. Historically this stock rose over ${h} days ${pct(base, 0)} of the time; treat that base rate as the best estimate.`;
+      headline = `No signal with a statistically supported track record points either way. Historically this stock rose over ${h} trading days ${pct(base, 0)} of the time; treat that base rate as the best estimate.`;
     } else if (sBull.length > sBear.length) {
       headline = `${sBull.length} signal(s) with some historical support lean bullish (${sBull.join(", ")}). Edges like this are small and fragile.`;
     } else if (sBear.length > sBull.length) {
