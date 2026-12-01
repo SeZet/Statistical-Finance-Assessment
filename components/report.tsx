@@ -8,6 +8,7 @@ import { isNum } from "@/lib/stats";
 import { drawdown } from "@/lib/indicators";
 import { C, PriceChart, SeriesChart, SignedBars, pctFmt } from "./charts";
 import { Badge, Card, Info, Seg, Stat } from "./ui";
+import { FanCard } from "./fan";
 
 type Tab = "overview" | "performance" | "signals" | "volatility" | "regimes" | "seasonality" | "ml";
 
@@ -68,6 +69,7 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
         uncertainty. A signal only counts as &ldquo;supported&rdquo; if its walk-forward backtest beat chance after costs and after
         correcting for the {report.nTests} tests run at once. Nothing here is investment advice. <Info anchor="honesty" label="Why this matters" />
       </div>
+      <FanCard fan={models.fan} dates={models.dates} prices={models.closes} />
       <div className="horizon-grid">
         {report.summaries.map((s) => {
           const ml = models.ml.byHorizon.find((m) => m.horizon === s.horizon)!;

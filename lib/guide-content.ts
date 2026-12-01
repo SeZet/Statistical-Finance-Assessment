@@ -80,6 +80,79 @@ export const GUIDE: GuideSection[] = [
     ],
   },
 
+  /* ------------------------------------------------------------------ cone */
+  {
+    id: "fan-section",
+    title: "Forecast cone (all signals combined)",
+    intro:
+      "The chart at the top of the Overview combines every signal into one forecast per horizon and draws the range the price is expected to stay within, out to half a year.",
+    entries: [
+      {
+        id: "fan-chart",
+        title: "Forecast cone (fan chart)",
+        tagline: "Price history followed by a widening band of plausible future prices.",
+        what: [
+          "The solid blue line is the median forecast: half of the outcomes are expected above it and half below. The darker band is the 50% range (between the 25th and 75th percentile) and the lighter band the 90% range (5th to 95th percentile). The dashed orange line is the median the stock's usual drift alone would give, without any signal, so the gap between the two lines is the signals' combined tilt.",
+          "Dashed vertical lines mark 4 weeks (20 trading days), 6 weeks (30), 12 weeks (60) and half a year (126). The table below the chart gives the exact numbers, plus the chance of a rise implied by the cone compared with the stock's usual chance.",
+          "Future dates skip weekends but not exchange holidays, so marked dates can be a day or two early.",
+        ],
+        read: [
+          "The width of the cone is the main message: it shows how far the price can plausibly move from noise alone. In almost every case the cone is far wider than the tilt from the signals is large. A cone that widens to ±30% over half a year means a 3% tilt is small next to the uncertainty.",
+          "Use the 90% band to judge risk, for example where a stop-loss would rarely be hit by normal noise, and the 50% band as a typical outcome.",
+        ],
+        pitfalls: [
+          "The cone assumes the future resembles the past few years. Earnings surprises, takeovers or market crashes can push the price outside even the 90% band. That should happen about 1 time in 10 if the bands are calibrated, more often in crises.",
+          "Bands for different horizons are not a path. The price will not move smoothly along the median.",
+        ],
+      },
+      {
+        id: "signal-fusion",
+        title: "Signal fusion (stacking with shrinkage)",
+        tagline: "How twelve separate signals become one expected return per horizon.",
+        formula: "expected log return = usual drift + Σ wᵢ × (standardised forecast of signal i)\nweights w from ridge regression, penalty λ = 2 per observation, refitted quarterly on past data only",
+        what: [
+          "Each signal already produces a walk-forward forecast: how much better or worse than usual the stock has done after similar readings. A second-stage model (a 'stacking' model) learns how to weigh these forecasts by regressing what actually happened on what each signal predicted, using only outcomes that were known at the time. This is better than a simple vote because it learns which signals were useful for this stock and horizon, and it handles signals that say the same thing (RSI, z-score and Bollinger %B overlap heavily).",
+          "Ridge regression adds a penalty that pulls every weight toward zero. The penalty is deliberately strong because overlapping multi-day returns contain much less independent information than their count suggests. If no signal has a reliable relationship with future returns, the weights end up near zero and the forecast collapses to the stock's usual drift. That is the honest default.",
+          "The 'Tilt from signals' column is the difference between the combined median and the no-signal median, in percent.",
+        ],
+        read: ["A tilt of a fraction of a percent is normal. Only take a tilt seriously if the fused-signal skill column also shows skill for that horizon."],
+        pitfalls: ["Weights are re-estimated as data arrives and can change sign. Look at them to understand the forecast, not as stable truths about the stock."],
+      },
+      {
+        id: "fan-bands",
+        title: "How the bands are built (filtered historical simulation)",
+        tagline: "GARCH sets the width; the stock's own past forecast errors set the shape.",
+        formula: "band = price × exp(expected log return + q × σ_h)\nσ_h = GARCH forecast of h-day volatility;  q = empirical quantile of past standardised errors",
+        what: [
+          "For every past day, the app takes the error of the combined forecast (actual minus predicted h-day log return) and divides it by the GARCH volatility forecast made that day. These standardised errors have a stable shape, and their empirical 5th, 25th, 50th, 75th and 95th percentiles are used instead of the normal distribution. Today's bands then scale that shape by today's GARCH volatility.",
+          "This keeps the fat tails of real returns and any asymmetry. Many stocks fall faster than they rise, which makes the lower band reach further than the upper one. It also means the cone is wider in turbulent times and narrower in calm ones.",
+          "Between the marked horizons the drift and band shape are interpolated and the volatility follows the GARCH term structure day by day.",
+        ],
+      },
+      {
+        id: "fan-calibration",
+        title: "Do the bands hold? (calibration)",
+        tagline: "How often the 50% and 90% ranges really contained the price, out of sample.",
+        what: [
+          "The full procedure (signal fusion, GARCH volatility and error quantiles) was run walk-forward through history, using only information available on each day. The column shows the share of days on which the actual price h days later landed inside the 50% band (target 50%) and inside the 90% band (target 90%).",
+          "\"n≈… independent\" is the number of non-overlapping periods behind the figure. For half a year it is only about 30–40 over 20 years, so even well-calibrated bands can show 85% or 95% by chance.",
+        ],
+        read: ["Values near the targets mean the cone's width can be trusted. A 90% band that only held 80% of the time is too narrow: mentally widen it. In testing, the 12-week and half-year bands tend to hold slightly less often than their targets, because volatility regimes can shift within such long windows."],
+      },
+      {
+        id: "fan-skill",
+        title: "Fused-signal skill (information coefficient)",
+        tagline: "Did the combined tilt actually predict better- or worse-than-usual returns?",
+        formula: "IC = correlation(predicted excess return, realised excess return), walk-forward;  p-value uses n / h independent observations",
+        what: [
+          "The information coefficient (IC) measures whether days with a higher predicted tilt were followed by higher returns relative to the stock's usual drift. 0 means no relationship. Professional quant signals across many stocks often have ICs of only 0.02–0.05, which can still be valuable when applied to hundreds of positions. For one stock it is mostly noise.",
+          "'Some skill' requires a positive IC with p < 0.05. Because five horizons are tested, one may pass by luck.",
+        ],
+        read: ["If the skill column says No skill, read the cone as a pure volatility forecast and ignore the tilt."],
+      },
+    ],
+  },
+
   /* ------------------------------------------------------------------ 2 */
   {
     id: "data-section",

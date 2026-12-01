@@ -175,3 +175,6 @@ table.signals td:nth-child(3) { min-width: 150px; }
 .horizon .kv { grid-template-columns: 1fr auto; }
 .block { display: block; font-weight: 500; }
 .horizon .kv { grid-template-columns: minmax(170px, 1fr) auto; }
+details.weights { margin-top: 10px; }
+details.weights summary { cursor: pointer; color: var(--accent-ink); font-size: 14px; }
+tr.muted td { color: var(--ink2); }

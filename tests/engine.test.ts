@@ -144,3 +144,29 @@ describe("short history", () => {
     expect(report.summaries).toHaveLength(5);
   });
 });
+
+describe("forecast cone", () => {
+  it("is ordered, calibrated on a random walk, and barely tilted", () => {
+    const bars = syntheticBars(5040, 4);
+    const { fan } = buildModels(bars);
+    expect(fan.points).toHaveLength(127);
+    for (const p of fan.points.slice(1)) {
+      expect(p.p05).toBeLessThan(p.p25);
+      expect(p.p25).toBeLessThan(p.p50);
+      expect(p.p50).toBeLessThan(p.p75);
+      expect(p.p75).toBeLessThan(p.p95);
+    }
+    for (const h of fan.horizons) {
+      if (h.horizon <= 30) {
+        expect(h.calibration.in90).toBeGreaterThan(0.85);
+        expect(h.calibration.in90).toBeLessThan(0.95);
+        expect(h.calibration.in50).toBeGreaterThan(0.42);
+        expect(h.calibration.in50).toBeLessThan(0.58);
+      }
+      expect(Math.abs(h.drift - h.baselineDrift)).toBeLessThan(0.5 * h.sd);
+    }
+    // the cone widens with the horizon
+    const w = fan.horizons.map((h) => h.p95 - h.p05);
+    for (let i = 1; i < w.length; i++) expect(w[i]).toBeGreaterThan(w[i - 1]);
+  });
+});

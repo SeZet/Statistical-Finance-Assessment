@@ -15,6 +15,7 @@ import {
   verdictFor,
 } from "./backtest";
 import { GarchResult, analyzeGarch } from "./garch";
+import { buildFan, type FanResult } from "./forecast";
 import { HmmResult, analyzeHmm } from "./hmm";
 import {
   bollingerPctB,
@@ -100,6 +101,8 @@ export interface Models {
   overlays: { sma50: number[]; sma200: number[]; bbUpper: number[]; bbLower: number[]; bbMid: number[]; rsi14: number[] };
   /** Walk-forward forecasts per signal and horizon (independent of cost / short settings). */
   forecasts: Record<string, Record<number, Forecast>>;
+  /** Forecast cone fusing all signals (see lib/forecast.ts). */
+  fan: FanResult;
 }
 
 export interface SignalReport {
@@ -442,7 +445,7 @@ export function buildModels(barsAll: Bar[]): Models {
         : Object.fromEntries(HORIZONS.map((h) => [h, { rel: sig.relScores[h], abs: sig.scores[h] }]));
   }
 
-  return {
+  const models: Omit<Models, "fan"> = {
     forecasts,
     dates,
     prices,
@@ -456,6 +459,7 @@ export function buildModels(barsAll: Bar[]): Models {
     arOrder: ar.model?.p ?? 0,
     overlays: { sma50, sma200, bbUpper: bands.upper, bbLower: bands.lower, bbMid: bands.mid, rsi14 },
   };
+  return { ...models, fan: buildFan(models as Models, HORIZONS) };
 }
 
 function stdOf(xs: number[]) {
