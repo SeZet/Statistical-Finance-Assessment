@@ -59,6 +59,15 @@ export interface FanHorizon {
   calibration: FanCalibration;
   skill: FanSkill;
   weights: { signal: string; weight: number }[];
+  /** Month-end walk-forward snapshots, used for the screener's cross-sectional check. */
+  history: FanSnapshot[];
+}
+
+export interface FanSnapshot {
+  d: string; // month-end date
+  score: number; // walk-forward expected log return / sd (risk-adjusted outlook)
+  tilt: number; // walk-forward signal tilt / sd
+  real: number | null; // realised h-day log return (null if not yet known)
 }
 
 export interface FanResult {
@@ -217,6 +226,12 @@ export function buildFan(models: Models, horizons: number[], shrink = 2): FanRes
       if (Math.sign(excess[t]) === Math.sign(realEx)) hits++;
     }
     const ic = corr(icPred, icReal);
+    const history: FanSnapshot[] = [];
+    for (let t = 0; t < n - 1; t++) {
+      const monthEnd = dates[t + 1].slice(0, 7) !== dates[t].slice(0, 7);
+      if (!monthEnd || !isNum(drift[t]) || !(sdH[t] > 0)) continue;
+      history.push({ d: dates[t], score: drift[t] / sdH[t], tilt: excess[t] / sdH[t], real: isNum(logFwd[t]) ? logFwd[t] : null });
+    }
     const nEff = cal.n / h;
 
     // ---- today's forecast ----
@@ -257,6 +272,7 @@ export function buildFan(models: Models, horizons: number[], shrink = 2): FanRes
         above: cal.above / cal.n,
       },
       skill: { n: icPred.length, ic, icPValue: twoSidedP(ic * Math.sqrt(nEff)), hitRate: hits / icPred.length },
+      history,
       weights: finalModel ? signals.map((s, j) => ({ signal: s.name, weight: finalModel.beta[j] })) : [],
     });
   }

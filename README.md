@@ -23,6 +23,16 @@ explains every indicator, model and metric in plain language.
 All models are written in dependency-free TypeScript (`lib/`) and run in the browser. The only server code
 is `app/api/history`, which fetches prices so the browser avoids CORS problems.
 
+## Nasdaq 100 screener
+
+`/screener` runs every Nasdaq 100 stock (list in `lib/universe.ts`) through the forecast cone on the last
+12 years of data and ranks them by chance of a rise, risk-adjusted outlook, signal tilt or expected return
+for 4 weeks, 6 weeks, 12 weeks and half a year. The browser requests `/api/screen?symbols=...` in batches of
+five; responses are cached at Vercel's edge for 6 hours. The screener prefers the free data sources so it
+doesn't exhaust Tiingo's free quota. A cross-sectional check (month-end rank IC and top-minus-bottom
+quintile spread, walk-forward) shows whether the ranking has worked historically. `/screener?demo=1` uses
+synthetic data.
+
 ## Data
 
 * **Tiingo** (recommended): set `TIINGO_API_KEY` in Vercel (free key from https://www.tiingo.com). When set, Tiingo is tried first.

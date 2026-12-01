@@ -146,8 +146,8 @@ export interface Report {
 }
 
 /** Expensive, option-independent part: indicators and walk-forward model forecasts. */
-export function buildModels(barsAll: Bar[]): Models {
-  const bars = barsAll.slice(-MAX_BARS);
+export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS } = {}): Models {
+  const bars = barsAll.slice(-maxBars);
   const dates = bars.map((b) => b.date);
   const prices = bars.map((b) => b.adjClose);
   const n = prices.length;
