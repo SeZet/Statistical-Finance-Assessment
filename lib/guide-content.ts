@@ -1,0 +1,795 @@
+// Content of the in-app help guide (/guide). Every "?" link in the app points to one of these entry ids.
+
+export interface GuideEntry {
+  id: string;
+  title: string;
+  tagline: string;
+  what?: string[];
+  formula?: string;
+  read?: string[];
+  pitfalls?: string[];
+  inApp?: string;
+}
+
+export interface GuideSection {
+  id: string;
+  title: string;
+  intro: string;
+  entries: GuideEntry[];
+}
+
+export const GUIDE: GuideSection[] = [
+  /* ------------------------------------------------------------------ 1 */
+  {
+    id: "start",
+    title: "Start here: using this tool honestly",
+    intro:
+      "Read this section first. It explains what the tool can and cannot do, and the workflow that gives you the best chance of finding a real, if small, statistical edge.",
+    entries: [
+      {
+        id: "honesty",
+        title: "Why the tool is so cautious",
+        tagline: "Short-term stock returns are close to unpredictable. Any real edge is small, and fake edges are everywhere.",
+        what: [
+          "Over days to weeks, most of a stock's price movement is noise: news, order flow and sentiment that no historical pattern anticipates. Academic research finds that the predictable part of daily returns is typically a few percent of the total variation at best. Many published anomalies shrink by half or more once they become known, and many vanish after trading costs.",
+          "The danger is not that statistics finds nothing. The danger is that it always finds something. Test enough indicators on enough stocks and some will look brilliant purely by luck. This tool is built around protecting you from that: every directional signal is tested walk-forward (only on data it had not seen), after costs, against simply holding the stock, and with a correction for the number of tests run at once.",
+        ],
+        read: [
+          "Treat the base rate (how often the stock historically rose over the horizon) as your default forecast. Only move away from it when a signal has a supported backtest, the effect is economically meaningful after costs, and it makes sense for a reason you can explain.",
+          "\"No evidence\" is the most common and the most honest result. It is useful: it stops you from trading on noise.",
+        ],
+        pitfalls: [
+          "Do not cherry-pick the one green signal out of 36 and ignore the rest.",
+          "Do not re-run the analysis with different settings until something looks good. That is data snooping, and the correction for multiple testing cannot protect you from tests you ran in your head.",
+          "Nothing here is investment advice. Position sizing, diversification and risk management matter far more than any short-term signal.",
+        ],
+      },
+      {
+        id: "workflow",
+        title: "A sensible workflow",
+        tagline: "From ticker to decision in six steps.",
+        what: [
+          "1. Overview: look at the three horizon cards. Note the base rate, the typical price range, and whether any signal with a supported backtest leans one way.",
+          "2. Past performance: understand the stock's character. How volatile is it? How deep were its drawdowns? Does it trend (variance ratio above 1) or mean-revert (below 1)?",
+          "3. Signals & backtests: pick a horizon. Look first at the Verdict column, then at Strategy vs buy & hold. Click a row to see the equity curve: a real edge should produce steady out-performance, not one lucky year.",
+          "4. Volatility: use the GARCH ranges to size positions and set stop or target levels that respect the stock's normal noise.",
+          "5. Regimes and Seasonality: context. Turbulent regimes widen ranges; seasonal effects are usually weak and should only nudge, not drive, decisions.",
+          "6. Machine learning: check whether the model has any out-of-sample skill (AUC above ~0.53 and Brier score below the base-rate Brier). If not, ignore its probability.",
+        ],
+        pitfalls: ["A signal that works on one stock may not work on others. Check related stocks and the index (SPY) before trusting a pattern."],
+      },
+      {
+        id: "horizon-summary",
+        title: "Horizon cards (5, 10 and 20 trading days)",
+        tagline: "The one-glance summary for each forecast horizon.",
+        what: [
+          "5 trading days is about one calendar week, 10 about two weeks, 20 about one month. Each card shows: the historical chance of a rise (base rate); the machine learning model's probability; the typical 68% price range from the GARCH model; how many signals tilt up or down today; and how many of those also have a backtest that beat chance.",
+          "The headline sentence summarises only signals with at least weak backtest evidence. If none exist, it tells you to fall back on the base rate.",
+        ],
+        read: ["A strong case needs several supported signals pointing the same way and an ML model with demonstrated skill. That combination is rare. Mixed or empty results are normal."],
+      },
+      {
+        id: "random-walk",
+        title: "Random walk",
+        tagline: "The benchmark model in which future price changes cannot be predicted from past prices.",
+        what: [
+          "In a random walk each day's return is an independent draw from the same distribution. The best forecast of tomorrow's price is today's price plus a small average drift. The efficient market hypothesis implies prices should be close to a random walk, because any obvious pattern would be traded away.",
+          "Use the DEMO ticker to see the tool run on a synthetic random walk. You will still see \"bullish tilts\", RSI readings and occasionally a low p-value, which shows how easily noise produces patterns.",
+        ],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 2 */
+  {
+    id: "data-section",
+    title: "Data",
+    intro: "Where the numbers come from and how they are prepared.",
+    entries: [
+      {
+        id: "data",
+        title: "Data source",
+        tagline: "Free daily prices from Yahoo Finance, with Stooq as a fallback.",
+        what: [
+          "The app downloads daily open, high, low, close, adjusted close and volume for up to the full history of the ticker, then analyses at most the last 20 years. The S&P 500 ETF (SPY) is loaded as a benchmark. Data is cached for an hour.",
+          "Yahoo Finance's chart service is free and needs no key but is unofficial and can change or rate-limit without notice. If it fails, the app tries Stooq. Optionally, the site owner can add a free Tiingo API key as an extra fallback.",
+        ],
+        pitfalls: [
+          "Free data can contain errors (bad ticks, missing days, wrong split adjustments). An absurd best or worst day is a hint of a data problem.",
+          "Data is end-of-day. The latest bar may be the previous close or an intraday snapshot depending on when you load it.",
+        ],
+      },
+      {
+        id: "adjusted-prices",
+        title: "Adjusted prices",
+        tagline: "Prices corrected for splits and dividends, so returns are total returns.",
+        what: [
+          "When a company splits its stock 4-for-1 the price drops by 75% overnight without anyone losing money. When it pays a dividend the price drops by the dividend amount. Adjusted prices rescale history so that these events don't appear as returns. All statistics and signals in the app use adjusted closing prices.",
+        ],
+        pitfalls: ["The latest closing price shown in the header is the actual (unadjusted) close, so it matches what your broker shows. Older adjusted prices will differ from historical quotes."],
+      },
+      {
+        id: "survivorship",
+        title: "Survivorship bias",
+        tagline: "You can only analyse stocks that still exist.",
+        what: [
+          "Companies that went bankrupt or were delisted are not available by ticker. If you only ever analyse today's winners, historical returns look better than what an investor choosing at the time would have earned. This mainly affects long-run performance numbers and any conclusion like \"momentum stocks keep rising\".",
+        ],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 3 */
+  {
+    id: "performance-section",
+    title: "Past performance metrics",
+    intro: "Descriptive statistics about how the stock has behaved. They describe the past. They do not forecast the future on their own.",
+    entries: [
+      {
+        id: "total-return",
+        title: "Total return",
+        tagline: "How much $1 invested at the start grew, including dividends.",
+        formula: "Total return = P_end / P_start − 1",
+        read: ["+300% means $1 became $4. Compare with SPY over the same period to see whether the stock beat the market."],
+        pitfalls: ["Highly sensitive to the start and end dates. A start at a market bottom flatters the number."],
+      },
+      {
+        id: "cagr",
+        title: "CAGR (compound annual growth rate)",
+        tagline: "The constant yearly return that would produce the same total return.",
+        formula: "CAGR = (1 + total return)^(1 / years) − 1",
+        read: ["Lets you compare periods of different length. The long-run US stock market CAGR is roughly 7–10% per year."],
+        pitfalls: ["CAGR hides the path. Two stocks with the same CAGR can have very different volatility and drawdowns."],
+      },
+      {
+        id: "volatility",
+        title: "Volatility (annualised)",
+        tagline: "How much returns typically swing, scaled to a year.",
+        formula: "Annual vol = std(daily returns) × √252",
+        what: ["252 is the approximate number of trading days in a year. Volatility scales with the square root of time, so a 30% annual vol implies roughly 30% / √252 ≈ 1.9% on a typical day and 30% × √(20/252) ≈ 8.5% over a month."],
+        read: ["Broad index: ~15–20%. Large stable companies: ~20–30%. Growth and tech: 35–60%. Small speculative stocks: 60%+."],
+        pitfalls: ["Volatility is not constant: it clusters (see GARCH). The full-period number averages calm and turbulent times."],
+      },
+      {
+        id: "sharpe",
+        title: "Sharpe ratio",
+        tagline: "Return per unit of risk.",
+        formula: "Sharpe = (mean daily return × 252) / annual volatility",
+        what: ["The app uses a zero risk-free rate for simplicity, so values are slightly higher than a textbook Sharpe in periods of high interest rates. In the backtest table, compare the strategy Sharpe with the buy-and-hold Sharpe over the same period: that comparison is unaffected by the risk-free rate."],
+        read: ["Long-run stock market ≈ 0.4–0.6. Above 1 for a single stock over many years is excellent. A backtest Sharpe above 2 on daily signals usually means a bug, look-ahead or overfitting."],
+        pitfalls: ["Assumes returns are roughly symmetric. Strategies that sell insurance can show high Sharpe until they blow up."],
+      },
+      {
+        id: "sortino",
+        title: "Sortino ratio",
+        tagline: "Like Sharpe, but only counts downside volatility as risk.",
+        formula: "Sortino = (mean daily return × 252) / (√mean(min(r, 0)²) × √252)",
+        read: ["Higher than Sharpe when big moves are mostly upward. Useful for stocks with positive skew."],
+      },
+      {
+        id: "max-drawdown",
+        title: "Maximum drawdown",
+        tagline: "The worst peak-to-trough loss.",
+        formula: "Drawdown_t = P_t / max(P_0..P_t) − 1;  Max drawdown = min over t",
+        what: ["The drawdown chart shows, for every day, how far the price was below its previous all-time high. The dates shown are the peak before and the trough of the worst episode."],
+        read: ["A −50% drawdown needs a +100% gain to recover. Ask yourself honestly whether you would have held through the worst drawdown shown."],
+        pitfalls: ["The worst drawdown in your sample is not the worst possible. Future drawdowns can be deeper."],
+      },
+      {
+        id: "calmar",
+        title: "Calmar ratio",
+        tagline: "CAGR divided by the absolute maximum drawdown.",
+        read: ["Return earned per unit of worst-case pain. Above 0.5 over a long period is good for a single stock."],
+      },
+      {
+        id: "distribution",
+        title: "Return distribution",
+        tagline: "The shape of daily returns: best and worst days, skew, fat tails, VaR.",
+        what: ["Stock returns are not normally distributed. They have more extreme days than a bell curve predicts (fat tails) and often a longer left tail (crashes). These statistics quantify that."],
+      },
+      {
+        id: "best-worst",
+        title: "Best and worst day",
+        tagline: "The single largest daily gain and loss in the period.",
+        read: ["Tells you what one bad day can do. Often linked to earnings announcements or market crashes."],
+        pitfalls: ["An implausible value (e.g. +400% in a large company) usually indicates a data error."],
+      },
+      {
+        id: "up-days",
+        title: "Share of up days",
+        tagline: "The fraction of trading days with a positive return.",
+        read: ["Usually 50–54% for stocks. Even very profitable stocks lose on almost half of all days, which is why daily direction is so hard to call."],
+      },
+      {
+        id: "skew",
+        title: "Skewness",
+        tagline: "Whether big moves tend to be up (positive) or down (negative).",
+        formula: "Skew = mean(((r − mean) / std)³)",
+        read: ["0 is symmetric. Negative skew (common for indices) means occasional large drops. Positive skew (common for small growth stocks) means occasional large jumps up."],
+      },
+      {
+        id: "kurtosis",
+        title: "Excess kurtosis",
+        tagline: "How fat the tails are compared with a normal distribution.",
+        formula: "Excess kurtosis = mean(((r − mean) / std)⁴) − 3",
+        read: ["0 = normal. Daily stock returns typically show 3–20. High kurtosis means extreme days happen far more often than a bell curve suggests, so normal-based ranges (like the 95% range) are too narrow in the tails."],
+      },
+      {
+        id: "var",
+        title: "Value at Risk (VaR 95%, daily)",
+        tagline: "A loss you should expect to exceed on about 1 day in 20.",
+        what: ["Historical VaR: the 5th percentile of all daily returns in the sample."],
+        read: ["A VaR of −3% means on 5% of days the stock fell more than 3%."],
+        pitfalls: ["VaR says nothing about how bad the bad days are. That is what CVaR measures."],
+      },
+      {
+        id: "cvar",
+        title: "Conditional VaR (CVaR / expected shortfall)",
+        tagline: "The average loss on the worst 5% of days.",
+        read: ["Always worse than VaR. A better measure of tail risk."],
+      },
+      {
+        id: "trailing",
+        title: "Trailing returns",
+        tagline: "Returns over the last week, month, quarter, year and multiple years, next to SPY.",
+        what: ["Periods of 3 years and longer are annualised (p.a. = per annum). The difference column shows out- or under-performance versus the S&P 500 ETF."],
+        pitfalls: ["Recent performance is the most emotionally salient and the least statistically informative. A great last year says little about next month."],
+      },
+      {
+        id: "calendar-years",
+        title: "Calendar-year returns",
+        tagline: "Return in each calendar year versus SPY. The current year is year-to-date (YTD).",
+        read: ["Look for consistency. A stock that beat the market in most years is different from one that beat it once by a huge margin."],
+      },
+      {
+        id: "beta",
+        title: "Beta",
+        tagline: "How strongly the stock moves with the market.",
+        formula: "Beta = correlation(stock, SPY) × std(stock) / std(SPY)   (last 3 years, daily)",
+        read: ["1 = moves with the market on average. 1.5 = tends to move 1.5% when the market moves 1%. Below 1 = defensive. Most of a stock's short-term direction is often explained by the market's direction."],
+        pitfalls: ["Beta changes over time and is estimated with noise."],
+      },
+      {
+        id: "alpha",
+        title: "Alpha (annual)",
+        tagline: "Return not explained by market exposure (beta).",
+        formula: "Alpha = (mean(stock) − beta × mean(SPY)) × 252",
+        read: ["Positive alpha means the stock earned more than its market risk alone would suggest over the window. It is backward-looking and noisy: a few years of alpha is weak evidence of anything persistent."],
+      },
+      {
+        id: "correlation",
+        title: "Correlation with SPY",
+        tagline: "How closely daily moves line up with the market, from −1 to +1.",
+        read: ["0.7+ means the stock is mostly a market bet. Below 0.4 means company-specific news dominates."],
+      },
+      {
+        id: "r-squared",
+        title: "R²",
+        tagline: "Share of the stock's daily variance explained by the market.",
+        read: ["Correlation squared. R² of 0.5 means half of the day-to-day variation is market-driven."],
+      },
+      {
+        id: "autocorrelation",
+        title: "Autocorrelation of returns",
+        tagline: "Does today's return predict tomorrow's?",
+        formula: "ρ(k) = corr(r_t, r_{t−k});  p-value from z = ρ√n",
+        read: [
+          "Positive ρ at lag 1 = continuation (up days followed by up days). Negative = reversal. For large stocks values are usually within ±0.05 and statistically insignificant, consistent with an efficient market.",
+          "With 10 lags tested, expect one to look significant at p < 0.05 roughly half the time by chance.",
+        ],
+        pitfalls: ["Even a \"significant\" autocorrelation of 0.03 explains 0.09% of variance, far too little to trade profitably after costs on its own."],
+      },
+      {
+        id: "variance-ratio",
+        title: "Variance ratio test (Lo–MacKinlay)",
+        tagline: "Is the stock trending, mean-reverting or a random walk over q-day horizons?",
+        formula: "VR(q) = Var(q-day returns) / (q × Var(1-day returns))",
+        what: ["In a random walk, variance grows linearly with time so VR = 1. If returns tend to continue, q-day moves are bigger than q one-day moves (VR > 1). If they tend to reverse, VR < 1. The z statistic is robust to changing volatility."],
+        read: ["VR(10) = 1.15 with p < 0.05 suggests 10-day trending, which favours momentum signals. VR < 1 favours mean-reversion signals (RSI, z-score, Bollinger)."],
+        pitfalls: ["Over long samples these effects can come and go. The test summarises the whole period."],
+      },
+      {
+        id: "moving-averages",
+        title: "Moving averages (50-day and 200-day)",
+        tagline: "The average closing price over the last 50 or 200 trading days.",
+        what: ["Smooth out noise to show the trend. The 200-day average is the classic long-term trend line; price above it is often called an uptrend. A 50-day crossing above the 200-day is called a golden cross, below a death cross."],
+        pitfalls: ["Moving averages lag by construction. Crossovers are widely watched but their standalone predictive power for individual stocks is weak."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 4 */
+  {
+    id: "signals-section",
+    title: "Directional signals",
+    intro:
+      "Each signal is a number computed from past prices. For each one the app asks: when the signal was in a similar state before, what happened over the next 5, 10 or 20 days? And would trading on it have beaten holding the stock, out of sample and after costs?",
+    entries: [
+      {
+        id: "rsi",
+        title: "RSI (Relative Strength Index, 14 days)",
+        tagline: "A 0–100 gauge of recent up-moves versus down-moves. Classic overbought/oversold indicator.",
+        formula: "RS = average gain / average loss (Wilder smoothing, 14 days);  RSI = 100 − 100 / (1 + RS)",
+        what: ["The app groups RSI into five zones: oversold (< 30), weak (30–45), neutral (45–55), strong (55–70) and overbought (≥ 70)."],
+        read: [
+          "Mean-reversion reading: oversold stocks bounce, overbought ones pull back. Momentum reading: strong RSI reflects strength that persists. Which one applies differs by stock and horizon, which is exactly what the bucket table measures.",
+          "Short-term reversal effects in large US stocks are generally weak and may disappear after costs.",
+        ],
+        pitfalls: ["In a strong trend RSI can stay above 70 for weeks. \"Overbought\" is not a sell signal by itself.", "Extreme zones have few observations, so their averages are noisy. Check n in the table."],
+      },
+      {
+        id: "zscore",
+        title: "Moving-average z-score (20 days)",
+        tagline: "How many standard deviations the price sits above or below its 20-day average.",
+        formula: "z = (P − SMA20) / std20(P)",
+        read: ["z = +2 means the price is stretched two standard deviations above its recent average. Mean-reversion traders fade such extremes; trend followers see them as strength."],
+        pitfalls: ["The z-score assumes the 20-day mean is a fair value. After news (earnings, guidance) the fair value itself may have moved."],
+      },
+      {
+        id: "bollinger",
+        title: "Bollinger %B (20 days, 2 standard deviations)",
+        tagline: "Where the price sits within its Bollinger bands.",
+        formula: "Upper/lower band = SMA20 ± 2 × std20;  %B = (P − lower) / (upper − lower)",
+        read: ["0 = at the lower band, 0.5 = at the average, 1 = at the upper band. Below 0 or above 1 means outside the bands. %B is a rescaled z-score (%B = 0.5 + z/4), so it usually agrees with the z-score signal."],
+        pitfalls: ["Band touches happen in strong trends (\"walking the band\"). Bands widen in volatile periods, so a touch means different things in calm and turbulent regimes."],
+      },
+      {
+        id: "reversal",
+        title: "Short-term reversal (5-day return)",
+        tagline: "Last week's losers tend to bounce and winners tend to give back, on average and across many stocks.",
+        what: ["The signal is the return over the last 5 trading days, split into five equal-sized groups (quintiles) using only history available at the time. Q1 = the weakest weeks, Q5 = the strongest."],
+        read: ["If the bucket table shows higher forward returns for Q1 than Q5, the stock has shown reversal. The effect is documented across the cross-section of stocks; for a single stock it is much noisier."],
+        pitfalls: ["Reversal profits are concentrated in small, illiquid stocks where trading costs are high."],
+      },
+      {
+        id: "momentum",
+        title: "Momentum (6 months, skipping the last week)",
+        tagline: "Stocks that rose over the past months tend to keep rising for a while.",
+        formula: "Momentum = P_{t−5} / P_{t−126} − 1",
+        what: ["The most recent week is skipped because short-term reversal works in the opposite direction. Values are split into quintiles using only past data."],
+        read: ["Momentum is one of the most robust anomalies in finance, but it is mostly documented as a cross-sectional effect (ranking many stocks) over 3–12 month holding periods. For one stock over 1–4 weeks it is much weaker."],
+        pitfalls: ["Momentum crashes: after market sell-offs, past losers can rebound violently and momentum strategies lose heavily."],
+      },
+      {
+        id: "trend200",
+        title: "Trend: distance to the 200-day moving average",
+        tagline: "How far, in percent, the price is above or below its 200-day average.",
+        formula: "Distance = P / SMA200 − 1",
+        read: ["Trend-following rules (\"only hold when above the 200-day\") mainly reduce drawdowns rather than raise returns. Look at the strategy's max drawdown compared with buy & hold in the detail view."],
+        pitfalls: ["Trend rules whipsaw in sideways markets, generating many small losses and trading costs."],
+      },
+      {
+        id: "arima",
+        title: "AR / ARIMA return forecast",
+        tagline: "A linear time-series model that forecasts returns from the last few returns.",
+        formula: "r_t = c + φ₁ r_{t−1} + … + φ_p r_{t−p} + ε_t   (p = 1..5 chosen by AIC)",
+        what: [
+          "ARIMA(p, d, q) stands for AutoRegressive Integrated Moving Average. Modelling daily log returns with an AR(p) is the same as an ARIMA(p, 1, 0) on log prices. The order p is chosen by the Akaike Information Criterion (AIC), which rewards fit but penalises extra parameters. The model is refitted every month on the last ~4 years of returns, and its multi-day forecast is the sum of iterated one-day forecasts.",
+          "The forecast is compared with the stock's average return at that time: above average → long, below → cash (or short if allowed and the forecast is negative).",
+        ],
+        read: ["Forecasts are almost always tiny (fractions of a percent) because return autocorrelations are tiny. ARIMA is a good tool to confirm that there is little linear predictability in past returns."],
+        pitfalls: ["ARIMA assumes a stable linear relationship. Stock returns violate this: their volatility changes over time (handled by GARCH) and relationships drift."],
+      },
+      {
+        id: "garch-signal",
+        title: "Volatility level signal (GARCH vs its 1-year average)",
+        tagline: "Does the stock tend to do better or worse after periods of unusually high or low volatility?",
+        what: ["The signal is the walk-forward GARCH volatility forecast divided by its average over the past year. Values above 1 mean volatility is elevated. Split into quintiles."],
+        read: ["Results vary by stock. Some show higher subsequent returns after high-volatility periods (compensation for risk, or rebounds after sell-offs); others show the opposite. Low-volatility periods often coincide with steady uptrends."],
+      },
+      {
+        id: "hmm",
+        title: "Regime detection (Hidden Markov Model)",
+        tagline: "A statistical model that assumes the market switches between hidden calm and turbulent states.",
+        formula: "State s_t ∈ {Calm, Turbulent},  P(s_t = j | s_{t−1} = i) = A_ij,  r_t | s_t ~ Normal(μ_s, σ_s)",
+        what: [
+          "We cannot observe the state directly, only returns. The model, fitted with the Baum–Welch (expectation-maximisation) algorithm, learns each state's average return and volatility and how likely it is to switch. It then infers the probability that each day belongs to the turbulent state.",
+          "As a signal, the probability of being in the turbulent state today is grouped into four zones. The model is refitted every six months using only past data.",
+        ],
+        read: ["Turbulent regimes typically have 2–3× the volatility of calm ones and lower or negative average returns, but also sharp rebounds. The most reliable use is risk management: expect wider swings when P(turbulent) is high."],
+        pitfalls: ["Regimes are much clearer in hindsight (smoothed probability) than in real time (filtered). The backtest uses the real-time version.", "Two states is a simplification. Labels are assigned by volatility, so \"calm\" is not necessarily \"bullish\"."],
+      },
+      {
+        id: "month-signal",
+        title: "Calendar signal (month of year)",
+        tagline: "Does the stock have historically better or worse months?",
+        what: ["The signal is simply the current calendar month. For each month the app looks at the average forward return that followed days in that month."],
+        read: ["Well-known effects like \"Sell in May\" or the January effect are weak and inconsistent for individual large stocks. Each month has only one observation per year, so 20 years gives just 20 independent data points per month."],
+        pitfalls: ["With 12 categories, one month will look special by chance almost every time."],
+      },
+      {
+        id: "shock",
+        title: "Shock follow-through (event proxy)",
+        tagline: "What happened after unusually large daily moves, a stand-in for earnings and news events.",
+        formula: "z_t = r_t / EWMA volatility_{t−1};  signal = the largest |z| of the last 5 days (with its sign)",
+        what: [
+          "A free data source does not provide earnings dates, so big moves are used as a proxy for news. A move larger than 2.5 times the stock's recent typical daily move is classed as a shock. After an up shock, continued drift supports post-earnings-announcement drift (PEAD); a reversal suggests overreaction.",
+        ],
+        read: ["Shocks are rare, so the up- and down-shock groups have few observations. Treat their averages with extra caution."],
+        pitfalls: ["Not every big move is an earnings event; market-wide crashes create shocks across all stocks at once."],
+      },
+      {
+        id: "ml",
+        title: "Machine learning: logistic regression",
+        tagline: "Combines nine features into a single probability that the stock will be higher after the horizon.",
+        formula: "P(up) = 1 / (1 + exp(−(w₀ + w₁x₁ + … + w₉x₉)))",
+        what: [
+          "Features: RSI, MA z-score, 5-day return, 20-day return, 6-month momentum, distance to the 200-day average, short/long volatility ratio, HMM turbulent probability and GARCH volatility. Features are standardised and the model uses L2 regularisation (a penalty on large weights) to reduce overfitting.",
+          "Walk-forward: every quarter the model is retrained on up to 10 years of past data, using only outcomes that were already known at that date, and then predicts the next quarter. As a trading signal: long when P(up) exceeds the stock's historical up-rate at that time.",
+          "Logistic regression was chosen over more complex models (gradient boosting, neural networks) on purpose: with a weak signal and limited data, simpler models overfit less and are easier to interpret.",
+        ],
+        read: [
+          "Only trust the probability if the model shows out-of-sample skill (AUC clearly above 0.5 and Brier score below the base-rate Brier). Otherwise its probability is no better than the base rate.",
+          "Probabilities between 45% and 60% are normal. A model claiming 80% for a large stock over two weeks should make you suspicious, not excited.",
+        ],
+        pitfalls: ["Features are correlated (RSI, z-score and 5-day return overlap), so individual weights can be unstable even when predictions are stable."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 5 */
+  {
+    id: "readings-section",
+    title: "Reading the signals table",
+    intro: "What each column of the Signals & backtests table means.",
+    entries: [
+      {
+        id: "similar-situations",
+        title: "Today's reading and similar past situations",
+        tagline: "The signal's current value and the group (bucket) it falls into.",
+        what: ["The app finds all past days when the signal was in the same bucket and measures what happened over the next h days. This is an in-sample, descriptive analysis using all history: it answers \"what usually followed readings like today's?\""],
+        pitfalls: ["Because it uses all history, it is optimistic. The backtest columns are the honest test."],
+      },
+      {
+        id: "buckets",
+        title: "Buckets (zones and quintiles)",
+        tagline: "How continuous signals are grouped so we can compare outcomes.",
+        what: [
+          "Some signals use fixed, conventional zones (RSI 30/70, z-score ±1 and ±2, Bollinger band edges, HMM probability 20/50/80%). Others are split into quintiles: five groups with equal numbers of observations, Q1 lowest to Q5 highest. In the walk-forward backtest quintile edges are recomputed at each refit using only past data.",
+          "In the detail view the bar chart shows the average forward return for each bucket; today's bucket is outlined.",
+        ],
+        read: ["A meaningful signal shows a monotonic pattern (returns rising or falling steadily from Q1 to Q5) rather than one random bucket standing out."],
+      },
+      {
+        id: "confidence-interval",
+        title: "Average forward return and its 95% confidence interval",
+        tagline: "The range in which the true average plausibly lies, given the noise.",
+        formula: "CI = mean ± 1.96 × std / √(n / h)",
+        what: ["Overlapping windows (an h-day return starting every day) share most of their days, so they are not independent. The app divides the count by h to get an effective sample size, which widens the interval honestly."],
+        read: ["If the interval includes the stock's usual return, the bucket is not reliably different from average. Most intervals are wide, which is the point: short-term averages are noisy."],
+      },
+      {
+        id: "base-rate",
+        title: "Base rate (historical chance of a rise)",
+        tagline: "How often the stock was higher after h days, across all history.",
+        what: ["For a stock that went up over time this is usually 52–60%. This is the bar every signal must beat. A signal that is \"right 56% of the time\" is worthless if the stock rose 56% of the time anyway."],
+        read: ["\"Rose afterwards\" in the table is the same measure restricted to similar situations. Compare it with \"usual\" below it."],
+      },
+      {
+        id: "lean",
+        title: "Lean (bullish tilt / bearish tilt / neutral)",
+        tagline: "Whether today's bucket historically did better or worse than average.",
+        formula: "z = (bucket mean − overall mean) / standard error;  tilt if |z| > 1 and n ≥ 30",
+        read: ["A tilt is a weak, descriptive hint, not a recommendation. It becomes interesting only if the same signal also has a supported backtest (Verdict column)."],
+      },
+      {
+        id: "verdict",
+        title: "Verdict",
+        tagline: "Does the walk-forward backtest support the signal?",
+        what: [
+          "Evidence of edge: the difference in forward returns between \"long\" and \"not long\" days is positive and significant after the multiple-testing correction (q < 0.05), and the strategy's Sharpe ratio beats buy-and-hold.",
+          "Weak evidence: significant on its own (p < 0.05) but not after correcting for the number of tests. Could easily be luck.",
+          "No evidence: indistinguishable from chance.",
+        ],
+        read: ["Even \"Evidence of edge\" is a statement about the past. Edges decay. Use it as a reason to investigate further, not as a trading instruction."],
+      },
+      {
+        id: "decision-rule",
+        title: "The decision rule behind each strategy",
+        tagline: "How a forecast becomes a position.",
+        what: [
+          "Every day the signal's forecast is compared with the stock's average outcome known at that time. Better than average → long. Otherwise → cash. If short selling is enabled and the forecast is outright negative → short.",
+          "Comparing with the average (instead of with zero) matters: for a rising stock almost every bucket has a positive average, so a \"positive forecast\" rule would just mean \"always own the stock\" and would teach us nothing about the signal.",
+        ],
+      },
+      {
+        id: "hit-rate",
+        title: "Hit rate vs base rate",
+        tagline: "How often the strategy's position was on the right side of the h-day move.",
+        what: ["Hit rate counts only days with a position (long or short). A long is a hit if the stock rose over the next h days; a short is a hit if it fell. The base rate shows what \"always long\" would have scored."],
+        read: ["A hit rate a few points above the base rate can be valuable; below it means the signal picked worse-than-average moments."],
+        pitfalls: ["Hit rate ignores the size of wins and losses. A strategy can win 60% of the time and still lose money if the losses are bigger."],
+      },
+      {
+        id: "strategy-cagr",
+        title: "Strategy vs buy & hold (CAGR)",
+        tagline: "The yearly growth of $1 following the signal, after costs, versus simply holding the stock over the same test period.",
+        what: ["A long-or-cash strategy that is in cash part of the time will often have a lower CAGR than buy and hold even if it adds value per unit of risk. That is why Sharpe and max drawdown are shown too."],
+      },
+      {
+        id: "buy-and-hold",
+        title: "Buy and hold",
+        tagline: "Buy the stock at the start of the test period and do nothing.",
+        read: ["The default alternative to any strategy. It has no trading costs and captures the stock's full drift. Beating it consistently is hard."],
+      },
+      {
+        id: "t-stat",
+        title: "t-statistic",
+        tagline: "How many standard errors apart two averages are.",
+        formula: "t = (mean fwd return when long − mean when not long) / √(s₁² / (n₁/h) + s₂² / (n₂/h))",
+        read: ["|t| around 2 corresponds to p ≈ 0.05. Effective sample sizes (n/h) account for overlapping returns."],
+      },
+      {
+        id: "p-value",
+        title: "p-value",
+        tagline: "How surprising the result would be if the signal had no real effect.",
+        read: ["p = 0.03 means: if the signal were useless, a difference at least this large would appear about 3% of the time by chance. It is not the probability that the signal works."],
+        pitfalls: ["With many tests, small p-values appear by chance. See q-value."],
+      },
+      {
+        id: "q-value",
+        title: "q-value (false discovery rate)",
+        tagline: "A p-value corrected for running many tests at once.",
+        what: ["The app runs 12 signals × 3 horizons = 36 tests. Using the Benjamini–Hochberg procedure, each p-value is converted into a q-value: the expected share of false discoveries if you accepted all results with a q-value at least this small."],
+        read: ["q < 0.05 is the bar for \"Evidence of edge\". Expect most q-values to be well above 0.1 for liquid US stocks."],
+      },
+      {
+        id: "multiple-testing",
+        title: "Multiple testing and data snooping",
+        tagline: "Test 20 useless ideas and one will look significant at the 5% level.",
+        what: [
+          "This is the single biggest source of false trading edges. It also applies across stocks: if you scan 50 tickers and pick the one with the best-looking signal, you have run 50 × 36 tests, and the q-values shown for that stock understate the problem.",
+          "Defences: prefer signals that work across many stocks and horizons, have an economic rationale, show a monotonic bucket pattern, and keep working after the date you first noticed them.",
+        ],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 6 */
+  {
+    id: "backtest-section",
+    title: "Backtesting methodology",
+    intro: "How the app tests signals without cheating, and the traps that remain.",
+    entries: [
+      {
+        id: "walk-forward",
+        title: "Walk-forward testing",
+        tagline: "Every forecast is made using only information available on that day.",
+        what: [
+          "The test starts after about two years of warm-up. Every 21 trading days (about a month) the bucket statistics are recomputed using only past signal values and only forward returns that had fully completed by then. Those statistics produce forecasts for the next month. The models (AR, GARCH, HMM, ML) are re-estimated the same way on their own schedules.",
+          "All signals are evaluated over the same common test period for each horizon so they can be compared fairly.",
+        ],
+        pitfalls: ["Walk-forward prevents look-ahead in the calculations, but not in your choices: the selection of indicators and their standard settings (RSI 14, 20-day bands) was itself made by people who had seen decades of data."],
+      },
+      {
+        id: "lookahead",
+        title: "Look-ahead bias",
+        tagline: "Using information in a backtest that would not have been known at the time.",
+        what: ["Classic examples: computing quantile cut-offs on the full sample; including a 10-day return that ends after the forecast date in the training data; fitting a model on all data and then \"testing\" it on the same data. The app avoids all of these, and includes an automated test that changes future prices and checks that past forecasts stay identical."],
+      },
+      {
+        id: "staggered",
+        title: "Holding period and the equity curve (staggered tranches)",
+        tagline: "How an h-day signal is turned into daily returns.",
+        what: [
+          "A 10-day signal formed every day would need 10 overlapping positions. The app splits capital into h equal tranches. Each day one tranche is re-decided and then held for h days. The daily position is the average of the last h decisions, which smooths turnover and uses every day's forecast.",
+          "The chart shows the growth of $1 on a log scale for the strategy (after costs) and for buy and hold over the same period. Strategy returns earn nothing while in cash.",
+        ],
+        read: ["A trustworthy edge shows a strategy line that pulls ahead steadily across many years. If all the out-performance comes from one episode (e.g. sitting out one crash), it is fragile."],
+      },
+      {
+        id: "costs",
+        title: "Transaction costs",
+        tagline: "Every change in position pays a cost, set in basis points (bps).",
+        formula: "Daily cost = |position_t − position_{t−1}| × cost in bps / 10,000",
+        what: [
+          "1 bp = 0.01%. For a large, liquid US stock, a round of commission-free trading still costs the bid-ask spread and some slippage: roughly 2–10 bps per trade. Small or illiquid stocks can cost 20–50 bps or more. Taxes on short-term gains are not modelled.",
+          "Turnover per year counts how many times the full position is traded. Cost drag per year is the total cost paid, as a share of capital.",
+        ],
+        read: ["Try raising the cost. An edge that disappears at 10 bps is unlikely to survive real trading."],
+      },
+      {
+        id: "shorting",
+        title: "Short selling",
+        tagline: "Betting on a fall by borrowing and selling the stock.",
+        what: ["Off by default: strategies are long or in cash. When enabled, a strategy goes short when a signal's forecast is outright negative. Borrowing fees, dividends owed on short positions and margin requirements are not modelled, so short results are optimistic."],
+        pitfalls: ["Short positions have unlimited loss potential and stocks drift upward over time, which works against shorts."],
+      },
+      {
+        id: "overfitting",
+        title: "Overfitting",
+        tagline: "A model that learns the noise in the past instead of the signal.",
+        what: ["Signs of overfitting: great in-sample results with poor out-of-sample results; many tuned parameters; results that collapse when a setting changes slightly. The app uses standard textbook settings and does not tune them per stock, precisely to avoid this."],
+      },
+      {
+        id: "regime-change",
+        title: "Regime change and edge decay",
+        tagline: "Markets change. Yesterday's pattern may not be tomorrow's.",
+        what: ["Rule changes, new market participants, high-frequency trading and the publication of anomalies all erode edges. A signal that worked from 2005 to 2015 may have stopped since. Look at the equity curve's recent years specifically."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 7 */
+  {
+    id: "volatility-section",
+    title: "Volatility modelling (GARCH)",
+    intro: "Volatility is far more predictable than direction. These tools tell you how big the next moves are likely to be, not which way.",
+    entries: [
+      {
+        id: "garch",
+        title: "GARCH(1,1) conditional volatility",
+        tagline: "A model in which today's volatility depends on yesterday's shock and yesterday's volatility.",
+        formula: "σ²_t = ω + α ε²_{t−1} + β σ²_{t−1}",
+        what: [
+          "GARCH stands for Generalised AutoRegressive Conditional Heteroskedasticity. It captures volatility clustering: calm days follow calm days, and turbulent days follow turbulent days. The model is fitted by maximum likelihood on the last ~6 years of daily returns.",
+          "Current volatility is the model's forecast for tomorrow, annualised. The chart shows the model's estimate for each day.",
+        ],
+        read: ["When current volatility is well above long-run volatility, expect larger moves than usual and consider smaller positions. GARCH predicts that it will drift back toward the long-run level."],
+        pitfalls: ["GARCH reacts to shocks after they happen; it cannot foresee a sudden jump such as an earnings surprise."],
+      },
+      {
+        id: "garch-params",
+        title: "GARCH parameters: ω, α, β, persistence and half-life",
+        tagline: "What the fitted numbers mean.",
+        what: [
+          "α (alpha): how strongly volatility reacts to yesterday's surprise. Typical 0.05–0.15.",
+          "β (beta): how much of yesterday's volatility carries over. Typical 0.80–0.95.",
+          "Persistence α + β: how long volatility shocks last. Close to 1 (e.g. 0.98) means very persistent.",
+          "Half-life: the number of days for half of a volatility shock to fade, ln(0.5) / ln(α + β).",
+          "ω (omega): sets the long-run level together with α and β. μ: the average daily return.",
+        ],
+      },
+      {
+        id: "long-run-vol",
+        title: "Long-run volatility",
+        tagline: "The level GARCH volatility reverts to over time.",
+        formula: "Long-run variance = ω / (1 − α − β)",
+      },
+      {
+        id: "vol-percentile",
+        title: "Volatility percentile",
+        tagline: "Where today's volatility ranks within the stock's own history (0–100%).",
+        read: ["90% means volatility has been lower than today on 90% of past days."],
+      },
+      {
+        id: "expected-range",
+        title: "Expected price range (68% and 95%)",
+        tagline: "The band the price should stay within over the horizon most of the time, based on GARCH volatility.",
+        formula: "σ_h = √(sum of forecast daily variances over h days);  range = P × exp(drift ± k × σ_h), k = 1 or 1.96",
+        what: ["The ±1σ (68%) band is where the price should end up about two times out of three if returns were normal. The 95% band uses 1.96σ. The forecast accounts for volatility drifting back toward its long-run level over the horizon."],
+        read: ["Useful for sizing positions and setting stops outside normal noise. A stop-loss inside the 68% range will be hit frequently by noise alone."],
+        pitfalls: ["Fat tails: real returns land outside the 95% band more often than 5% of the time, especially around earnings."],
+      },
+      {
+        id: "coverage",
+        title: "Coverage test (are the ranges honest?)",
+        tagline: "Out of sample, how often did the actual move stay inside the forecast band?",
+        what: ["Walk-forward: GARCH is re-estimated every quarter on past data only. For non-overlapping h-day windows, the app checks whether the actual move was within ±1σ (target 68%) and ±1.96σ (target 95%). It compares this with a naive forecast based on the last 60 days' volatility. The correlation shows whether bigger forecasts went with bigger actual moves."],
+        read: ["Coverage close to the targets means the ranges are well calibrated. Much lower coverage means the model underestimates risk. A positive correlation (often 0.2–0.5) confirms that volatility really is forecastable."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 8 */
+  {
+    id: "regime-section",
+    title: "Regimes (Hidden Markov Model)",
+    intro: "More on the HMM outputs shown in the Regimes tab. The model itself is described under Directional signals.",
+    entries: [
+      {
+        id: "transition-matrix",
+        title: "Transition probabilities",
+        tagline: "The chance of moving from one regime to the other from one day to the next.",
+        what: ["Read each row: \"from Calm, there is a 98.5% chance of staying Calm tomorrow and 1.5% of switching to Turbulent\". Forecasts of P(turbulent) 5, 10 and 20 days ahead are obtained by applying these probabilities repeatedly."],
+        read: ["Over longer horizons the forecast drifts toward the long-run share of time spent in each regime."],
+      },
+      {
+        id: "regime-duration",
+        title: "Expected regime duration",
+        tagline: "How long a regime typically lasts once entered.",
+        formula: "Expected duration = 1 / (1 − probability of staying)",
+      },
+      {
+        id: "smoothed-vs-filtered",
+        title: "Smoothed vs walk-forward probabilities",
+        tagline: "Hindsight versus real time.",
+        what: [
+          "Smoothed probabilities use the entire history, including days after the one being classified. They give clean, sharp regime boundaries but could never have been known at the time.",
+          "Walk-forward probabilities use only data up to each day, and parameters estimated from past data only. They are noisier and switch later. These are what the backtest uses.",
+        ],
+        pitfalls: ["Never judge a regime model by the smoothed chart. It always looks impressive."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 9 */
+  {
+    id: "seasonality-section",
+    title: "Seasonality and calendar effects",
+    intro: "Recurring patterns tied to the calendar. Historically documented, but generally weak, unstable and prone to false discovery.",
+    entries: [
+      {
+        id: "day-of-week",
+        title: "Day-of-week effect",
+        tagline: "Average daily return for each weekday.",
+        what: ["Historically, US stocks had weaker Mondays (the \"weekend effect\"). This largely disappeared after it was published in the 1980s. The t-statistic compares each day with all other days."],
+        pitfalls: ["Five weekdays means five tests. Effects of a few basis points per day are swamped by costs."],
+      },
+      {
+        id: "month-of-year",
+        title: "Month-of-year effect",
+        tagline: "Average return for each calendar month.",
+        what: ["Calculated from month-end to month-end prices. Famous examples: the January effect (small caps), \"Sell in May and go away\" (weaker May–October), and the weak September."],
+        pitfalls: ["About 20 observations per month over 20 years: the averages are dominated by a few extreme months (e.g. October 2008, March 2020)."],
+      },
+      {
+        id: "turn-of-month",
+        title: "Turn-of-the-month effect",
+        tagline: "Stocks have historically done better around the change of the month.",
+        what: ["Defined here as the last trading day of a month plus the first three trading days of the next. A common explanation is the timing of salary payments and fund inflows."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 10 */
+  {
+    id: "ml-section",
+    title: "Machine learning metrics",
+    intro: "How to judge the logistic regression's predictions. All are measured out of sample.",
+    entries: [
+      {
+        id: "accuracy",
+        title: "Accuracy vs always-up accuracy",
+        tagline: "How often the model's call (above or below 50%) was right, compared with always predicting \"up\".",
+        read: ["If the stock rose 56% of the time, a model that always says \"up\" scores 56%. A model needs to beat that, not 50%."],
+      },
+      {
+        id: "auc",
+        title: "AUC (area under the ROC curve)",
+        tagline: "How well the model ranks up-moves above down-moves, from 0 to 1.",
+        what: ["AUC is the probability that a randomly chosen day that went up got a higher predicted probability than a randomly chosen day that went down. It ignores the overall level of the probabilities."],
+        read: ["0.5 = no skill (coin flip). 0.52–0.55 is typical of a weak but possibly real edge in stock returns. Above 0.6 for short horizons is extraordinary and should be double-checked."],
+      },
+      {
+        id: "brier",
+        title: "Brier score",
+        tagline: "The average squared error of the probabilities. Lower is better.",
+        formula: "Brier = mean((P(up) − outcome)²),  outcome = 1 if rose, else 0",
+        what: ["The base-rate Brier is what you would get by always predicting the stock's historical up-rate known at the time. The model has skill only if its Brier score is lower."],
+        read: ["Around 0.25 is what coin-flip-level predictions score. Improvements in stock prediction are usually in the third or fourth decimal place."],
+      },
+      {
+        id: "calibration",
+        title: "Calibration",
+        tagline: "When the model says 60%, does the stock rise about 60% of the time?",
+        read: ["Predictions are grouped by probability. A calibrated model shows actual frequencies close to the average prediction, rising from the lowest to the highest group. Overconfident models show actual frequencies flatter than the predictions."],
+      },
+      {
+        id: "coefficients",
+        title: "Feature weights",
+        tagline: "How each standardised feature pushes the probability up or down.",
+        what: ["Features are standardised (mean 0, standard deviation 1), so weights are comparable: a weight of 0.10 means a one-standard-deviation increase in the feature raises the log-odds of a rise by 0.10, holding the other features fixed. The displayed weights come from a model fitted on all history."],
+        pitfalls: ["Correlated features share credit unpredictably. Weights can flip sign between horizons or over time without the predictions changing much."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ 11 */
+  {
+    id: "glossary-section",
+    title: "Glossary",
+    intro: "Short definitions of other terms used in the app.",
+    entries: [
+      { id: "basis-point", title: "Basis point (bp)", tagline: "One hundredth of a percent: 1 bp = 0.01%, 100 bps = 1%." },
+      { id: "annualise", title: "Annualise", tagline: "Scale a daily figure to a yearly one: returns × 252, volatility × √252 (approximately)." },
+      { id: "log-return", title: "Log return", tagline: "ln(P_t / P_{t−1}). Close to the simple return for small moves, and adds up neatly over time. Used inside the AR, HMM and variance ratio calculations." },
+      { id: "standard-deviation", title: "Standard deviation (σ)", tagline: "The typical distance of observations from their average. About 68% of a normal distribution lies within ±1σ and 95% within ±1.96σ." },
+      { id: "quintile", title: "Quintile", tagline: "One of five equal-sized groups after sorting values from lowest (Q1) to highest (Q5)." },
+      { id: "effective-sample", title: "Effective sample size", tagline: "The number of truly independent observations. Overlapping h-day returns starting every day contain only about n / h independent pieces of information." },
+      { id: "stationarity", title: "Stationarity", tagline: "A series whose statistical properties don't change over time. Prices are not stationary; returns are closer. Most models here assume returns are roughly stationary, which is only approximately true." },
+      { id: "regularisation", title: "Regularisation", tagline: "A penalty on large model weights that trades a little in-sample fit for better out-of-sample stability." },
+      { id: "efficient-market", title: "Efficient market hypothesis", tagline: "The idea that prices already reflect available information, so predictable patterns are quickly arbitraged away. Markets are not perfectly efficient, but liquid US large caps come close at short horizons." },
+    ],
+  },
+];
