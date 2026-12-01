@@ -1,0 +1,62 @@
+# Statistical Stock Assessment
+
+A website that assesses a US stock's past performance and tests a dozen statistical approaches for
+short-term (5, 10 and 20 trading day) direction, honestly: walk-forward, after costs, against
+buy-and-hold, with a correction for multiple testing. It includes an in-app help guide (`/guide`) that
+explains every indicator, model and metric in plain language.
+
+> **Not investment advice.** Short-term stock returns are close to unpredictable. The tool's main job is
+> to tell you when a pattern is likely just noise.
+
+## What it computes
+
+| Area | Methods |
+| --- | --- |
+| Past performance | Total return, CAGR, volatility, Sharpe, Sortino, max drawdown, Calmar, VaR/CVaR, skew, kurtosis, trailing and calendar-year returns vs SPY, beta/alpha, autocorrelation, Lo–MacKinlay variance ratios |
+| Momentum & mean reversion | RSI(14), 20-day MA z-score, Bollinger %B, 5-day reversal, 6-month momentum, distance to 200-day MA |
+| Time-series models | AR(p)/ARIMA(p,1,0) return forecast (AIC order selection), GARCH(1,1) volatility with expected price ranges and an out-of-sample coverage test |
+| Regime detection | 2-state Gaussian Hidden Markov Model (Baum–Welch), real-time and smoothed probabilities |
+| Seasonality & events | Day of week, month of year, turn of month, shock follow-through (proxy for earnings/news) |
+| Machine learning | L2-regularised logistic regression on 9 features, walk-forward retrained quarterly; accuracy, AUC, Brier score, calibration |
+| Backtesting | Walk-forward bucket forecasts (monthly refit, no look-ahead), staggered h-day holding, configurable costs, optional shorting, hit rate vs base rate, strategy vs buy-and-hold CAGR/Sharpe/drawdown, t-stats with overlap-adjusted sample sizes, Benjamini–Hochberg q-values |
+
+All models are written in dependency-free TypeScript (`lib/`) and run in the browser. The only server code
+is `app/api/history`, which fetches prices so the browser avoids CORS problems.
+
+## Data
+
+* **Yahoo Finance** chart API: free, no key (unofficial).
+* **Stooq** CSV: free, no key, used automatically if Yahoo fails.
+* **Tiingo** (optional): set `TIINGO_API_KEY` in Vercel to add a free-key fallback (https://www.tiingo.com, free tier).
+* Enter `DEMO` as ticker for synthetic random-walk data (no network needed).
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm test         # unit tests, including a no-look-ahead check
+npm run build
+```
+
+## Deploy to Vercel
+
+1. Sign in at https://vercel.com with your GitHub account (the free Hobby plan is enough).
+2. Click **Add New… → Project**, pick the `Statistical-Finance-Assessment` repository and click **Import**.
+   If it isn't listed, click **Adjust GitHub App Permissions** and grant Vercel access to the repo.
+3. Vercel detects Next.js automatically. Keep the defaults (build `next build`, output `.next`) and click **Deploy**.
+4. Optional: under **Settings → Environment Variables** add `TIINGO_API_KEY` and redeploy.
+5. Every push to `main` redeploys production; every pull request gets its own preview URL.
+
+## Project layout
+
+```
+app/page.tsx            analyser UI
+app/guide/page.tsx      help guide (content in lib/guide-content.ts)
+app/api/history         price data proxy (Yahoo → Tiingo → Stooq)
+components/             report tabs, charts (Recharts), small UI parts
+lib/analyze.ts          orchestration: signals, models, report
+lib/backtest.ts         walk-forward engine and statistics
+lib/garch.ts, hmm.ts, ar.ts, logistic.ts, indicators.ts, performance.ts, seasonality.ts, stats.ts
+tests/                  vitest unit tests
+```

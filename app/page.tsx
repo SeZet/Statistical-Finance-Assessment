@@ -1,0 +1,154 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
+import ReportView from "@/components/report";
+import { Info } from "@/components/ui";
+
+interface History {
+  symbol: string;
+  name: string;
+  currency: string;
+  source: string;
+  bars: Bar[];
+}
+
+async function load(symbol: string): Promise<History> {
+  const res = await fetch(`/api/history?symbol=${encodeURIComponent(symbol)}`);
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
+  return json as History;
+}
+
+const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "KO", "SPY"];
+
+export default function Home() {
+  const [input, setInput] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "computing" | "done" | "error">("idle");
+  const [error, setError] = useState("");
+  const [stock, setStock] = useState<History | null>(null);
+  const [bench, setBench] = useState<History | null>(null);
+  const [models, setModels] = useState<Models | null>(null);
+  const [costBps, setCostBps] = useState(5);
+  const [allowShort, setAllowShort] = useState(false);
+
+  async function analyse(sym: string) {
+    const symbol = sym.trim().toUpperCase();
+    if (!symbol) return;
+    setInput(symbol);
+    setStatus("loading");
+    setError("");
+    setModels(null);
+    try {
+      const [s, b] = await Promise.all([load(symbol), symbol === "DEMO" ? load("DEMO") : load("SPY").catch(() => null)]);
+      if (s.bars.length < 800) throw new Error(`Only ${s.bars.length} trading days of history for ${symbol}. At least ~3 years are needed for honest backtests.`);
+      setStock(s);
+      setBench(b);
+      setStatus("computing");
+      // let the browser paint the "computing" state before the heavy work
+      await new Promise((r) => setTimeout(r, 30));
+      setModels(buildModels(s.bars));
+      setStatus("done");
+      const url = new URL(window.location.href);
+      url.searchParams.set("t", symbol);
+      window.history.replaceState(null, "", url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setStatus("error");
+    }
+  }
+
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("t");
+    if (t) analyse(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const report = useMemo(() => {
+    if (!models || !stock) return null;
+    return buildReport(stock.symbol, stock.name, stock.bars, bench?.bars ?? [], models, { costBps, allowShort });
+  }, [models, stock, bench, costBps, allowShort]);
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    analyse(input);
+  }
+
+  return (
+    <main className="container">
+      <section className="hero">
+        <h1>Statistical stock assessment</h1>
+        <p className="lead">
+          Enter a US ticker to see how the stock has behaved and what a dozen statistical approaches say about the next 5, 10 and 20 trading
+          days, each tested honestly on data it had not seen.
+        </p>
+        <form className="search" onSubmit={onSubmit}>
+          <input
+            aria-label="Ticker symbol"
+            placeholder="Ticker, e.g. AAPL"
+            value={input}
+            onChange={(e) => setInput(e.target.value.toUpperCase())}
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+          <button type="submit" disabled={status === "loading" || status === "computing"}>
+            {status === "loading" ? "Loading data…" : status === "computing" ? "Running models…" : "Analyse"}
+          </button>
+        </form>
+        <div className="options">
+          <label>
+            Trading cost per trade <Info anchor="costs" />
+            <select value={costBps} onChange={(e) => setCostBps(Number(e.target.value))}>
+              {[0, 2, 5, 10, 20, 50].map((c) => (
+                <option key={c} value={c}>
+                  {c} bps ({(c / 100).toFixed(2)}%)
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="chk">
+            <input type="checkbox" checked={allowShort} onChange={(e) => setAllowShort(e.target.checked)} /> Allow short selling in backtests{" "}
+            <Info anchor="shorting" />
+          </label>
+          <span className="examples">
+            Try:{" "}
+            {EXAMPLES.map((x) => (
+              <button key={x} className="link" onClick={() => analyse(x)}>
+                {x}
+              </button>
+            ))}
+            <button className="link" onClick={() => analyse("DEMO")} title="Synthetic random-walk data">
+              DEMO
+            </button>
+          </span>
+        </div>
+      </section>
+
+      {status === "error" && <div className="error">{error}</div>}
+      {(status === "loading" || status === "computing") && (
+        <div className="loading">
+          <div className="spinner" />
+          {status === "loading" ? "Downloading price history…" : "Fitting GARCH, HMM, AR and ML models walk-forward. This takes a few seconds…"}
+        </div>
+      )}
+      {status === "done" && report && stock && <ReportView report={report} source={stock.source} />}
+      {status === "idle" && (
+        <section className="card intro">
+          <h3>What you get</h3>
+          <ul>
+            <li><b>Past performance:</b> returns, volatility, drawdowns, risk ratios, comparison with the S&amp;P 500, and tests of whether the stock trends or mean-reverts.</li>
+            <li><b>Momentum and mean reversion:</b> RSI, moving-average z-score, Bollinger %B, short-term reversal, 6-month momentum and the 200-day trend.</li>
+            <li><b>Time-series models:</b> an AR (ARIMA) return forecast and a GARCH volatility model with expected price ranges.</li>
+            <li><b>Regime detection:</b> a Hidden Markov Model that classifies the market as calm or turbulent.</li>
+            <li><b>Seasonality and events:</b> day-of-week, month-of-year, turn-of-month, and how the stock behaved after big shocks.</li>
+            <li><b>Machine learning:</b> a logistic regression that turns all features into a probability of a rise.</li>
+            <li><b>Honest testing:</b> every directional signal is backtested walk-forward with costs, compared with buy-and-hold, and corrected for multiple testing.</li>
+          </ul>
+          <p>
+            New to these ideas? Start with the <a href="/guide">help guide</a>.
+          </p>
+        </section>
+      )}
+    </main>
+  );
+}
