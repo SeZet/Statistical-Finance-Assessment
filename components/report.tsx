@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { HORIZONS, HORIZON_LABELS, type Report, type SignalReport } from "@/lib/analyze";
 import type { BacktestResult } from "@/lib/backtest";
 import { fmtDate, fmtNum, fmtP, fmtPct, fmtPrice } from "@/lib/format";
+import { currencySign } from "@/lib/markets";
 import { isNum } from "@/lib/stats";
 import { drawdown } from "@/lib/indicators";
 import { C, PriceChart, SeriesChart, SignedBars, pctFmt } from "./charts";
@@ -35,7 +36,7 @@ export default function ReportView({ report, source }: { report: Report; source:
             {report.name} <span className="muted">({report.symbol})</span>
           </h2>
           <div className="muted small">
-            Last close {fmtPrice(report.lastPrice)} on {fmtDate(report.lastDate)} · {report.nBars.toLocaleString()} trading days analysed (
+            Last close {currencySign(report.currency)}{fmtPrice(report.lastPrice)} on {fmtDate(report.lastDate)} · {report.nBars.toLocaleString()} trading days analysed (
             {fmtDate(report.perf.start)} – {fmtDate(report.perf.end)}) · Data: {source}
           </div>
         </div>
@@ -160,13 +161,13 @@ function Performance({ report }: { report: Report }) {
         <Stat label="Calmar" value={fmtNum(perf.calmar)} anchor="calmar" />
       </div>
       <div className="grid2">
-        <Card title="Trailing returns vs S&P 500 (SPY)" anchor="trailing">
+        <Card title={`Trailing returns vs ${report.benchmarkName}`} anchor="trailing">
           <table>
             <thead>
               <tr>
                 <th>Period</th>
                 <th className="r">{report.symbol}</th>
-                <th className="r">SPY</th>
+                <th className="r">{report.benchmarkLabel}</th>
                 <th className="r">Difference</th>
               </tr>
             </thead>
@@ -202,7 +203,7 @@ function Performance({ report }: { report: Report }) {
               <>
                 <span>Beta <Info anchor="beta" /></span>
                 <b>{fmtNum(report.beta.beta)} <span className="muted small">({report.beta.window})</span></b>
-                <span>Correlation with SPY <Info anchor="correlation" /></span>
+                <span>Correlation with {report.benchmarkLabel} <Info anchor="correlation" /></span>
                 <b>{fmtNum(report.beta.correlation)}</b>
                 <span>R² <Info anchor="r-squared" /></span>
                 <b>{fmtNum(report.beta.rSquared)}</b>
@@ -271,7 +272,7 @@ function Performance({ report }: { report: Report }) {
               <tr>
                 <th>Year</th>
                 <th className="r">{report.symbol}</th>
-                <th className="r">SPY</th>
+                <th className="r">{report.benchmarkLabel}</th>
                 <th className="r">Difference</th>
               </tr>
             </thead>

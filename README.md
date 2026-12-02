@@ -23,15 +23,24 @@ explains every indicator, model and metric in plain language.
 All models are written in dependency-free TypeScript (`lib/`) and run in the browser. The only server code
 is `app/api/history`, which fetches prices so the browser avoids CORS problems.
 
-## Nasdaq 100 screener
+## Index screeners
 
-`/screener` runs every Nasdaq 100 stock (list in `lib/universe.ts`) through the forecast cone on the last
-12 years of data and ranks them by chance of a rise, risk-adjusted outlook, signal tilt or expected return
-for 4 weeks, 6 weeks, 12 weeks and half a year. The browser requests `/api/screen?symbols=...` in batches of
-five; responses are cached at Vercel's edge for 6 hours. The screener prefers the free data sources so it
-doesn't exhaust Tiingo's free quota. A cross-sectional check (month-end rank IC and top-minus-bottom
-quintile spread, walk-forward) shows whether the ranking has worked historically. `/screener?demo=1` uses
-synthetic data.
+`/screener?index=ndx|spx|sx5e|rut100` runs every stock of the Nasdaq 100, S&P 500, EURO STOXX 50 or the
+100 largest Russell 2000 stocks through the forecast cone on the last 12 years of data and ranks them by
+chance of a rise, risk-adjusted outlook, signal tilt or expected return for 4 weeks, 6 weeks, 12 weeks and
+half a year.
+
+- Members come from `/api/universe?index=...` (cached for a day): GitHub CSVs for the Nasdaq 100
+  (Gary-Strauss/NASDAQ100_Constituents) and S&P 500 (datasets/s-and-p-500-companies), and the iShares IWM
+  holdings file (top 100 equities by weight) for the Russell 2000. EURO STOXX 50 uses a built-in list. Every
+  index has a bundled fallback in `lib/universes/`.
+- The browser requests `/api/screen?symbols=...` in sorted batches of five, eight at a time; responses use a
+  compact format and are cached at Vercel's edge for 6 hours, so identical batches are shared by all
+  visitors. The S&P 500's first run of the day takes a few minutes.
+- European tickers use Yahoo suffixes (`SAP.DE`, `MC.PA`, ...), are priced in EUR and are compared with
+  `^STOXX50E` on the detail page. Tiingo (US only) is skipped for them.
+- A cross-sectional check (month-end rank IC and top-minus-bottom quintile spread, walk-forward) shows
+  whether the ranking has worked historically. Add `&demo=1` for synthetic data.
 
 ## Data
 

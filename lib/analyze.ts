@@ -128,6 +128,10 @@ export interface HorizonSummary {
 export interface Report {
   symbol: string;
   name: string;
+  currency: string;
+  /** Short column label and full name of the market benchmark (SPY for US stocks, EURO STOXX 50 for euro-area stocks). */
+  benchmarkLabel: string;
+  benchmarkName: string;
   lastDate: string;
   lastPrice: number;
   nBars: number;
@@ -554,6 +558,7 @@ export function buildReport(
   benchmark: Bar[],
   models: Models,
   options: Partial<BacktestOptions> = {},
+  meta: { currency?: string; benchmarkLabel?: string; benchmarkName?: string } = {},
 ): Report {
   const { dates, prices } = models;
   const bDates = benchmark.map((b) => b.date);
@@ -562,6 +567,9 @@ export function buildReport(
   return {
     symbol,
     name,
+    currency: meta.currency ?? "USD",
+    benchmarkLabel: meta.benchmarkLabel ?? "SPY",
+    benchmarkName: meta.benchmarkName ?? "S&P 500 (SPY)",
     lastDate: dates[dates.length - 1],
     lastPrice: models.closes[models.closes.length - 1],
     nBars: dates.length,

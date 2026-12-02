@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
 import ReportView from "@/components/report";
+import { benchmarkFor, currencyOf } from "@/lib/markets";
 import { Info } from "@/components/ui";
 
 interface History {
@@ -20,7 +21,7 @@ async function load(symbol: string): Promise<History> {
   return json as History;
 }
 
-const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "KO", "SPY"];
+const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "KO", "SAP.DE", "SPY"];
 
 export default function Home() {
   const [input, setInput] = useState("");
@@ -28,6 +29,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [stock, setStock] = useState<History | null>(null);
   const [bench, setBench] = useState<History | null>(null);
+  const [benchInfo, setBenchInfo] = useState(benchmarkFor("SPY"));
   const [models, setModels] = useState<Models | null>(null);
   const [costBps, setCostBps] = useState(5);
   const [allowShort, setAllowShort] = useState(false);
@@ -40,13 +42,16 @@ export default function Home() {
     setError("");
     setModels(null);
     try {
-      const [s, b] = await Promise.all([load(symbol), symbol === "DEMO" ? load("DEMO") : load("SPY").catch(() => null)]);
+      // US stocks are compared with SPY, euro-area listings (e.g. SAP.DE) with the EURO STOXX 50
+      const bi = benchmarkFor(symbol);
+      const [s, b] = await Promise.all([load(symbol), symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null)]);
       if (s.bars.length < 800)
         throw new Error(
           `Only ${s.bars.length} trading days of history for ${symbol} from ${s.source} (${s.bars[0]?.date ?? "?"} to ${s.bars.at(-1)?.date ?? "?"}). At least ~3 years of daily data are needed for honest backtests. Details: /api/history?symbol=${symbol}&debug=1`,
         );
       setStock(s);
       setBench(b);
+      setBenchInfo(bi);
       setStatus("computing");
       // let the browser paint the "computing" state before the heavy work
       await new Promise((r) => setTimeout(r, 30));
@@ -69,8 +74,12 @@ export default function Home() {
 
   const report = useMemo(() => {
     if (!models || !stock) return null;
-    return buildReport(stock.symbol, stock.name, stock.bars, bench?.bars ?? [], models, { costBps, allowShort });
-  }, [models, stock, bench, costBps, allowShort]);
+    return buildReport(stock.symbol, stock.name, stock.bars, bench?.bars ?? [], models, { costBps, allowShort }, {
+      currency: stock.currency || currencyOf(stock.symbol),
+      benchmarkLabel: benchInfo.label,
+      benchmarkName: benchInfo.name,
+    });
+  }, [models, stock, bench, benchInfo, costBps, allowShort]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();

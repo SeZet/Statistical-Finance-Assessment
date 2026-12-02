@@ -2,6 +2,7 @@
 // Primary source: Yahoo Finance chart API (free, no key, unofficial).
 // Fallbacks: Stooq CSV (free, no key) and Tiingo (free key, optional: set TIINGO_API_KEY).
 import type { Bar } from "./analyze";
+import { currencyOf, isNonUs } from "./markets";
 
 export interface History {
   symbol: string;
@@ -97,7 +98,7 @@ export async function fetchStooq(symbol: string): Promise<History> {
     return { date, open: +open, high: +high, low: +low, close: +close, adjClose: +close, volume: +(volume ?? 0) };
   });
   if (bars.length < 10) throw new Error(`No data for "${symbol}"`);
-  return { symbol: symbol.toUpperCase(), name: symbol.toUpperCase(), currency: "USD", source: "Stooq", bars: clean(bars) };
+  return { symbol: symbol.toUpperCase(), name: symbol.toUpperCase(), currency: currencyOf(symbol), source: "Stooq", bars: clean(bars) };
 }
 
 export async function fetchTiingo(symbol: string, key: string): Promise<History> {
@@ -185,7 +186,8 @@ export function sources(symbol: string, preferFree = false): [string, () => Prom
   ];
   // Single-stock lookups use Tiingo first (official API, full daily history). The screener prefers the
   // free sources so 100 tickers don't exhaust Tiingo's free quota (about 50 requests per hour).
-  if (!tiingo) return free;
+  // Tiingo only covers US listings; European tickers (e.g. SAP.DE) and indices come from Yahoo/Stooq.
+  if (!tiingo || isNonUs(symbol)) return free;
   return preferFree ? [...free, tiingo] : [tiingo, ...free];
 }
 

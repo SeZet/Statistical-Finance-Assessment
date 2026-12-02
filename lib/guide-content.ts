@@ -156,20 +156,75 @@ export const GUIDE: GuideSection[] = [
   /* ------------------------------------------------------------------ screener */
   {
     id: "screener-section",
-    title: "Nasdaq 100 screener",
-    intro: "The Screener tab runs every Nasdaq 100 stock through the forecast cone and ranks them, so you can spot stocks whose current setup looks better than usual.",
+    title: "Index screeners",
+    intro: "The Screeners page runs every stock of an index through the forecast cone and ranks them, so you can spot stocks whose current setup looks better than usual. There is one tab per index: Nasdaq 100, S&P 500 (all members), EURO STOXX 50 and the 100 largest Russell 2000 stocks.",
     entries: [
       {
         id: "screener",
         title: "How the screener works",
-        tagline: "The same models as the detail page, run on all Nasdaq 100 stocks and ranked by horizon.",
+        tagline: "The same models as the detail page, run on every stock of the selected index and ranked by horizon.",
         what: [
           "For each stock, the server downloads daily prices (Yahoo Finance first, then Stooq, then Tiingo, so the screen doesn't use up the free Tiingo quota) and runs all signals, GARCH, the HMM, the ML model and the signal fusion on the last 12 years of data. The browser asks for the stocks in small batches and fills the table as results arrive.",
-          "Results are cached on Vercel's servers for 6 hours. The first visitor of the day waits up to about a minute; later visits load almost instantly. Prices are end-of-day.",
-          "Index membership changes, usually every December. The list of tickers lives in lib/universe.ts and may need an update.",
+          "Results are cached on Vercel's servers for 6 hours. The browser always asks for the same alphabetical batches of five tickers, so every visitor reuses the cached batches. The first run of the day takes up to about a minute for the 50- and 100-stock indices and a few minutes for the S&P 500; later visits load almost instantly. Prices are end-of-day. Switching tabs keeps the results you already loaded.",
+          "The member list is loaded fresh once a day where a free source exists (see each index below). If that source is down, a built-in list bundled with the app is used and a note says so. Built-in lists live in lib/universes/ and may need an update after index changes.",
+          "If some stocks fail (usually because a data source rate-limited the request), a button under the table retries just those stocks.",
         ],
         pitfalls: [
           "Survivorship bias: the screen uses today's constituents for the whole history. Stocks that fell out of the index (often after doing badly) are missing, which flatters the historical numbers, including the cross-sectional check.",
+        ],
+      },
+      {
+        id: "index-ndx",
+        title: "Nasdaq 100 tab",
+        tagline: "The 100 largest non-financial companies listed on the Nasdaq.",
+        what: [
+          "Members come from a public, regularly updated constituents file on GitHub (Gary-Strauss/NASDAQ100_Constituents), with a built-in list as fallback. The index is reconstituted every December, with occasional changes in between. Prices are in US dollars.",
+        ],
+        pitfalls: ["Heavily tilted towards technology. Many stocks move together, so a 'favourable' flag on several of them is often one sector bet, not several independent ones."],
+      },
+      {
+        id: "index-spx",
+        title: "S&P 500 tab",
+        tagline: "All ~503 share lines of the S&P 500 (a few companies, such as Alphabet, have two share classes).",
+        what: [
+          "Members come from the public datasets/s-and-p-500-companies file on GitHub, which tracks the official list, with a built-in list as fallback. Share-class tickers are written with a dash (BRK-B, BF-B), as Yahoo Finance expects.",
+          "Five times as many stocks means five times as many downloads and model runs. The browser runs eight batches at a time, so the first screen of the day takes roughly 2–4 minutes, and rows appear as they finish. After that the cache makes it fast for everyone for 6 hours. If you leave the page while it runs, the screen continues where Vercel has already cached batches.",
+          "Free data sources can rate-limit a burst of 500 requests. Failed stocks are listed under the table with a retry button. Tiingo is only used as a last resort here, so the screen does not use up its small free quota.",
+        ],
+        pitfalls: [
+          "More stocks means more false positives: with 500 stocks, around a dozen will look 'skilled' by luck. The cross-sectional check is more reliable here, because each month it ranks hundreds of stocks.",
+          "Sorting by chance of a rise favours low-volatility stocks with steady past returns (utilities, staples) as much as momentum names. Use the risk-adjusted outlook or the signal tilt to compare across sectors.",
+        ],
+      },
+      {
+        id: "index-sx5e",
+        title: "EURO STOXX 50 tab",
+        tagline: "The 50 largest euro-area blue chips, priced in euros on their home exchanges.",
+        what: [
+          "Tickers carry Yahoo Finance's exchange suffix: .DE Xetra (Germany), .PA Paris, .AS Amsterdam, .MI Milan, .MC Madrid, .BR Brussels, .HE Helsinki. Prices and the 'Price' column are in euros. You can also type such a ticker, for example SAP.DE, into the analyser.",
+          "Data comes from Yahoo Finance (Stooq as a fallback). Tiingo only covers US stocks, so it is never used for these tickers.",
+          "On the detail page, euro-area stocks are compared with the EURO STOXX 50 index (^STOXX50E) instead of SPY, so beta, alpha, correlation and the 'vs market' columns refer to the European market.",
+          "There is no free machine-readable member list, so this tab uses a built-in list (reviewed every September by STOXX). It lives in lib/universes/sx5e.ts.",
+        ],
+        pitfalls: [
+          "The EURO STOXX 50 benchmark is a price index: unlike the stocks' adjusted prices it does not include dividends, so relative performance looks about 3% a year better for the stocks than it really is.",
+          "European markets close at 17:30 CET, hours before the US. The latest bar can be a day 'ahead' of a US stock you compare it with, and exchange holidays differ.",
+          "Returns are in euros. For a dollar-based investor, the EUR/USD exchange rate adds its own gains, losses and volatility, which none of these numbers include.",
+        ],
+      },
+      {
+        id: "index-rut100",
+        title: "Russell 2000 top 100 tab",
+        tagline: "The 100 largest small-cap stocks of the Russell 2000, by weight in the iShares Russell 2000 ETF (IWM).",
+        what: [
+          "The list is taken from the IWM fund's daily holdings file published by iShares: equity holdings sorted by portfolio weight, top 100. If that file cannot be loaded, an approximate built-in list is used and a note says so; it is likely to be out of date.",
+          "The Russell 2000 is reconstituted every June. Stocks that grow too large move to the Russell 1000 and leave this list, which is why the top 100 changes more than other indices.",
+          "On the detail page these stocks are still compared with SPY; to compare with small caps, open IWM in the analyser.",
+        ],
+        pitfalls: [
+          "Small caps are more volatile and less liquid. Real trading costs (wider bid–ask spreads) are often higher than the default 5 bps used in the backtests, so raise the cost setting on the detail page.",
+          "Many of the largest Russell 2000 stocks got there by rising sharply, often recently. Their history is short or dominated by one big run, so signals and skill estimates are less reliable, and some will have too little history to screen at all.",
+          "Survivorship bias is strongest here: today's biggest small caps are, by construction, recent winners.",
         ],
       },
       {
@@ -197,7 +252,7 @@ export const GUIDE: GuideSection[] = [
           "A stock is flagged when three things hold at the selected horizon: the combined signal tilts upward; that combined signal has shown statistically significant skill for this stock; and the chance of a rise is at least 55%.",
         ],
         pitfalls: [
-          "With about 100 stocks tested, two or three will show 'skill' at p < 0.05 purely by chance. A flag is a reason to open the detail page and look closer, not a buy signal.",
+          "About 1 in 40 stocks will show 'skill' at p < 0.05 with an upward tilt purely by chance: two or three in a 100-stock list and around a dozen in the S&P 500. A flag is a reason to open the detail page and look closer, not a buy signal.",
         ],
       },
       {
@@ -232,7 +287,7 @@ export const GUIDE: GuideSection[] = [
         title: "Data source",
         tagline: "Free daily prices from Yahoo Finance, with Stooq as a fallback.",
         what: [
-          "The app downloads daily open, high, low, close, adjusted close and volume for up to the full history of the ticker, then analyses at most the last 20 years. The S&P 500 ETF (SPY) is loaded as a benchmark. Data is cached for an hour.",
+          "The app downloads daily open, high, low, close, adjusted close and volume for up to the full history of the ticker, then analyses at most the last 20 years. The S&P 500 ETF (SPY) is loaded as a benchmark for US stocks, the EURO STOXX 50 index for euro-area stocks (tickers ending in .DE, .PA, .AS, .MI, .MC, .BR, .HE and similar). Data is cached for an hour.",
           "Yahoo Finance's chart service is free and needs no key but is unofficial and can change or rate-limit without notice. If it fails, the app tries Stooq. Optionally, the site owner can add a free Tiingo API key as an extra fallback.",
         ],
         pitfalls: [
@@ -372,21 +427,21 @@ export const GUIDE: GuideSection[] = [
       {
         id: "trailing",
         title: "Trailing returns",
-        tagline: "Returns over the last week, month, quarter, year and multiple years, next to SPY.",
-        what: ["Periods of 3 years and longer are annualised (p.a. = per annum). The difference column shows out- or under-performance versus the S&P 500 ETF."],
+        tagline: "Returns over the last week, month, quarter, year and multiple years, next to the market benchmark.",
+        what: ["Periods of 3 years and longer are annualised (p.a. = per annum). The difference column shows out- or under-performance versus the benchmark: the S&P 500 ETF (SPY) for US stocks, the EURO STOXX 50 for euro-area stocks."],
         pitfalls: ["Recent performance is the most emotionally salient and the least statistically informative. A great last year says little about next month."],
       },
       {
         id: "calendar-years",
         title: "Calendar-year returns",
-        tagline: "Return in each calendar year versus SPY. The current year is year-to-date (YTD).",
+        tagline: "Return in each calendar year versus the benchmark (SPY, or the EURO STOXX 50 for euro-area stocks). The current year is year-to-date (YTD).",
         read: ["Look for consistency. A stock that beat the market in most years is different from one that beat it once by a huge margin."],
       },
       {
         id: "beta",
         title: "Beta",
         tagline: "How strongly the stock moves with the market.",
-        formula: "Beta = correlation(stock, SPY) × std(stock) / std(SPY)   (last 3 years, daily)",
+        formula: "Beta = correlation(stock, market) × std(stock) / std(market)   (last 3 years, daily; market = SPY or EURO STOXX 50)",
         read: ["1 = moves with the market on average. 1.5 = tends to move 1.5% when the market moves 1%. Below 1 = defensive. Most of a stock's short-term direction is often explained by the market's direction."],
         pitfalls: ["Beta changes over time and is estimated with noise."],
       },
@@ -394,12 +449,12 @@ export const GUIDE: GuideSection[] = [
         id: "alpha",
         title: "Alpha (annual)",
         tagline: "Return not explained by market exposure (beta).",
-        formula: "Alpha = (mean(stock) − beta × mean(SPY)) × 252",
+        formula: "Alpha = (mean(stock) − beta × mean(market)) × 252",
         read: ["Positive alpha means the stock earned more than its market risk alone would suggest over the window. It is backward-looking and noisy: a few years of alpha is weak evidence of anything persistent."],
       },
       {
         id: "correlation",
-        title: "Correlation with SPY",
+        title: "Correlation with the market",
         tagline: "How closely daily moves line up with the market, from −1 to +1.",
         read: ["0.7+ means the stock is mostly a market bet. Below 0.4 means company-specific news dominates."],
       },
