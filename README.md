@@ -39,6 +39,10 @@ half a year.
   visitors. The S&P 500's first run of the day takes a few minutes.
 - European tickers use Yahoo suffixes (`SAP.DE`, `MC.PA`, ...), are priced in EUR and are compared with
   `^STOXX50E` on the detail page. Tiingo (US only) is skipped for them.
+- `?index=sectors` is a sector overview: the 11 Select Sector SPDR ETFs (past returns, forecast, skill) plus
+  breadth from each sector's 100 largest stocks (`?index=sector-<id>`, e.g. `sector-tech`). Sector members
+  come from the iShares Russell 3000 (IWV) holdings, top 100 by weight per GICS sector, with the S&P 500
+  members of the sector as a fallback.
 - A cross-sectional check (month-end rank IC and top-minus-bottom quintile spread, walk-forward) shows
   whether the ranking has worked historically. Add `&demo=1` for synthetic data.
 

@@ -4,10 +4,12 @@ import { NDX_FALLBACK } from "./universes/ndx";
 import { RUT_FALLBACK } from "./universes/rut";
 import { SP500_FALLBACK } from "./universes/sp500";
 import { SX5E_MEMBERS } from "./universes/sx5e";
+import { sectorById, sectorIdOf } from "./sectors";
 
 export interface Member {
   symbol: string;
   name: string;
+  sector?: string;
 }
 
 export type IndexId = "ndx" | "spx" | "sx5e" | "rut100";
@@ -119,6 +121,7 @@ export function parseConstituentsCsv(text: string): Member[] {
   const head = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
   const si = head.findIndex((h) => h === "symbol" || h === "ticker");
   const ni = head.findIndex((h) => h === "security" || h === "name" || h === "company" || h === "company name");
+  const gi = head.findIndex((h) => h === "gics sector" || h === "gics_sector" || h === "sector");
   if (si < 0) return [];
   const seen = new Set<string>();
   const out: Member[] = [];
@@ -127,20 +130,21 @@ export function parseConstituentsCsv(text: string): Member[] {
     const symbol = normSymbol(f[si] ?? "");
     if (!SYMBOL_OK.test(symbol) || seen.has(symbol)) continue;
     seen.add(symbol);
-    out.push({ symbol, name: ni >= 0 ? f[ni] ?? symbol : symbol });
+    out.push({ symbol, name: ni >= 0 ? f[ni] ?? symbol : symbol, ...(gi >= 0 && f[gi] ? { sector: f[gi] } : {}) });
   }
   return out;
 }
 
 /** Parse the iShares holdings CSV (metadata lines, then a Ticker,Name,Sector,Asset Class,Market Value,Weight (%) table)
- *  and return the `top` largest equity holdings by weight. */
-export function parseIsharesHoldings(text: string, top = 100): Member[] {
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+ *  into equity holdings sorted by weight, largest first. */
+export function parseIsharesEquities(text: string): Member[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const hi = lines.findIndex((l) => /^"?Ticker"?\s*,/.test(l));
   if (hi < 0) return [];
   const head = splitCsvLine(lines[hi]).map((h) => h.toLowerCase());
   const ti = head.indexOf("ticker");
   const ni = head.indexOf("name");
+  const si = head.indexOf("sector");
   const ai = head.indexOf("asset class");
   const wi = head.findIndex((h) => h.startsWith("weight"));
   const rows: (Member & { w: number })[] = [];
@@ -153,10 +157,17 @@ export function parseIsharesHoldings(text: string, top = 100): Member[] {
     const w = Number((f[wi] ?? "").replace(/,/g, ""));
     if (!SYMBOL_OK.test(symbol) || !Number.isFinite(w) || seen.has(symbol)) continue;
     seen.add(symbol);
-    rows.push({ symbol, name: titleCase(f[ni] ?? symbol), w });
+    rows.push({ symbol, name: titleCase(f[ni] ?? symbol), ...(si >= 0 && f[si] ? { sector: f[si] } : {}), w });
   }
   rows.sort((a, b) => b.w - a.w);
-  return rows.slice(0, top).map(({ symbol, name }) => ({ symbol, name }));
+  return rows.map(({ w: _w, ...m }) => m);
+}
+
+/** The `top` largest equity holdings of an iShares fund. */
+export function parseIsharesHoldings(text: string, top = 100): Member[] {
+  return parseIsharesEquities(text)
+    .slice(0, top)
+    .map(({ symbol, name }) => ({ symbol, name }));
 }
 
 function titleCase(s: string) {
@@ -165,4 +176,49 @@ function titleCase(s: string) {
     .replace(/\b([a-z])/g, (m) => m.toUpperCase())
     .replace(/\b(Inc|Corp|Ltd|Plc|Co|Llc|Lp|Sa|Nv|Ag)\b/g, (m) => m)
     .replace(/\b(Reit|Etf|Usd|Ii|Iii)\b/g, (m) => m.toUpperCase());
+}
+
+// ---- Sectors ----
+
+/** iShares Russell 3000 ETF (IWV) holdings: the broad US market with GICS sector and weight. */
+export const IWV_HOLDINGS_URL =
+  "https://www.ishares.com/us/products/239714/ishares-russell-3000-etf/1467271812596.ajax?fileType=csv&fileName=IWV_holdings&dataType=fund";
+
+export const SECTOR_TOP = 100;
+
+/** Universe ids: an index id, "sectors" (the sector overview) or "sector-<id>" (one sector's stocks). */
+export interface UniverseInfo {
+  id: string;
+  name: string;
+  currency: "USD" | "EUR";
+  blurb: string;
+  anchor: string;
+}
+
+export function universeInfo(id: string): UniverseInfo {
+  if (id === "sectors")
+    return {
+      id,
+      name: "Sector overview",
+      currency: "USD",
+      blurb: "The 11 GICS sectors, each represented by its Select Sector SPDR ETF, next to the S&P 500 (SPY).",
+      anchor: "sector-overview",
+    };
+  if (id.startsWith("sector-")) {
+    const sec = sectorById(id.slice(7));
+    return {
+      id,
+      name: sec?.name ?? id,
+      currency: "USD",
+      blurb: `The ${SECTOR_TOP} largest US-listed ${sec?.name ?? ""} stocks by weight in the iShares Russell 3000 ETF (IWV), i.e. by free-float market value.`,
+      anchor: "sector-stocks",
+    };
+  }
+  const d = indexById(id);
+  return { id: d.id, name: d.name, currency: d.currency, blurb: d.blurb, anchor: `index-${d.id}` };
+}
+
+/** Group a member list by sector and keep the first `top` of each sector (lists are sorted by size when available). */
+export function topBySector(members: Member[], sectorId: string, top = SECTOR_TOP): Member[] {
+  return members.filter((m) => sectorIdOf(m.sector) === sectorId).slice(0, top);
 }
