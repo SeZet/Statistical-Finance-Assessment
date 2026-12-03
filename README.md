@@ -65,6 +65,15 @@ npm test         # unit tests, including a no-look-ahead check
 npm run build
 ```
 
+## Earnings and analyst estimates (EODHD)
+
+With `EODHD_API_KEY` set, `/api/earnings?symbol=` and the screener batches load the EODHD earnings calendar and
+Earnings Trends (2 API calls per batch). Three walk-forward signals are added (`lib/earnings.ts`): earnings
+surprise (SUE, post-earnings drift), earnings-day reaction, and 90-day consensus revisions. The analyser gets an
+"Earnings & analysts" tab. `.github/workflows/estimate-snapshots.yml` saves the consensus for all screened stocks
+every weekday to the `estimate-snapshots` branch (`data/estimates/YYYY/YYYY-MM-DD.csv.gz`) to build a
+point-in-time revision history; `vercel.json` stops that branch from triggering deployments.
+
 ## Deploy to Vercel
 
 1. Sign in at https://vercel.com with your GitHub account (the free Hobby plan is enough).
@@ -73,7 +82,10 @@ npm run build
 3. Vercel detects Next.js automatically. Keep the defaults (build `next build`, output `.next`) and click **Deploy**.
 4. Recommended: under **Settings → Environment Variables** add `TIINGO_API_KEY` (all environments), then
    **Deployments → ⋯ → Redeploy**. Environment variables only reach deployments made after they were added.
-5. Every push to `main` redeploys production; every pull request gets its own preview URL.
+5. Optional, for the earnings and analyst signals: add `EODHD_API_KEY` (EODHD Fundamentals or Calendar plan) the
+   same way and redeploy. For the daily consensus snapshots, also add it on GitHub under **Settings → Secrets and
+   variables → Actions → New repository secret** with the name `EODHD_API_KEY`.
+6. Every push to `main` redeploys production; every pull request gets its own preview URL.
 
 ## Project layout
 

@@ -1,0 +1,58 @@
+# Saves a daily snapshot of analyst consensus estimates (EODHD) to the `estimate-snapshots` branch,
+# building a point-in-time history of estimate revisions. Needs the repository secret EODHD_API_KEY.
+name: Estimate snapshots
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5" # 22:30 UTC on weekdays, after the US close
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: estimate-snapshots
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check out the snapshot branch
+        run: |
+          git config user.name "estimate-snapshot-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin estimate-snapshots >/dev/null; then
+            git fetch --depth 1 origin estimate-snapshots
+            git worktree add snap FETCH_HEAD
+            git -C snap checkout -B estimate-snapshots
+          else
+            git worktree add --orphan -b estimate-snapshots snap
+            printf '# Estimate snapshots\n\nDaily EODHD consensus snapshots written by the Estimate snapshots workflow. One gzipped CSV per day in data/estimates/YYYY/.\n' > snap/README.md
+          fi
+
+      - name: Take the snapshot
+        env:
+          EODHD_API_KEY: ${{ secrets.EODHD_API_KEY }}
+          OUT_DIR: snap/data/estimates
+        run: npx --yes tsx@4 scripts/snapshot-estimates.ts
+
+      - name: Commit and push
+        run: |
+          cd snap
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit."
+            exit 0
+          fi
+          git commit -q -m "Estimate snapshot $(date -u +%F)"
+          git push origin estimate-snapshots
