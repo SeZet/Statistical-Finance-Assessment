@@ -17,6 +17,7 @@ function fakeRows(predictive: boolean, seed: number): ScreenRow[] {
     bars: 3000,
     volAnnual: 0.3,
     regimeTurbulent: 0.1,
+    perf: { m1: 0, m3: 0, m6: 0, y1: 0, ytd: 0, y3a: 0, dd52: 0 },
     horizons: [
       {
         horizon: 20,

@@ -32,7 +32,41 @@ export interface ScreenRow {
   bars: number;
   volAnnual: number;
   regimeTurbulent: number;
+  /** Past performance from adjusted closes: total returns over 1, 3, 6, 12 months, year to date,
+   *  annualised 3 years, and the current distance from the 52-week high. NaN if too short. */
+  perf: ScreenPerf;
   horizons: ScreenHorizon[];
+}
+
+export interface ScreenPerf {
+  m1: number;
+  m3: number;
+  m6: number;
+  y1: number;
+  ytd: number;
+  y3a: number;
+  dd52: number;
+}
+
+export function screenPerf(bars: Bar[]): ScreenPerf {
+  const p = bars.map((b) => b.adjClose);
+  const n = p.length;
+  const last = p[n - 1];
+  const back = (k: number) => (n > k ? last / p[n - 1 - k] - 1 : NaN);
+  const year = bars[n - 1].date.slice(0, 4);
+  let y0 = n - 1;
+  while (y0 > 0 && bars[y0 - 1].date.slice(0, 4) === year) y0--;
+  const ytd = y0 > 0 ? last / p[y0 - 1] - 1 : NaN;
+  const hi52 = Math.max(...p.slice(Math.max(0, n - 252)));
+  return {
+    m1: back(21),
+    m3: back(63),
+    m6: back(126),
+    y1: back(252),
+    ytd,
+    y3a: n > 756 ? (last / p[n - 757]) ** (1 / 3) - 1 : NaN,
+    dd52: last / hi52 - 1,
+  };
 }
 
 export function screenStock(symbol: string, name: string, source: string, bars: Bar[], currency = "USD"): ScreenRow {
@@ -48,6 +82,7 @@ export function screenStock(symbol: string, name: string, source: string, bars: 
     bars: m.prices.length,
     volAnnual: m.garch.currentVolAnnual,
     regimeTurbulent: m.hmm.currentTurbulent,
+    perf: screenPerf(bars),
     horizons: m.fan.horizons
       .filter((h) => SCREEN_HORIZONS.includes(h.horizon))
       .map((h) => ({
@@ -118,6 +153,7 @@ export function compactRow(row: ScreenRow): CompactRow {
     lastPrice: r3(row.lastPrice),
     volAnnual: r4(row.volAnnual),
     regimeTurbulent: r3(row.regimeTurbulent),
+    perf: Object.fromEntries(Object.entries(row.perf).map(([key, v]) => [key, Number.isFinite(v) ? r4(v) : null])) as unknown as ScreenPerf,
   };
 }
 
@@ -126,6 +162,7 @@ export function expandRow(c: CompactRow): ScreenRow {
   return {
     ...rest,
     currency: rest.currency || "USD",
+    perf: Object.fromEntries(Object.entries(rest.perf ?? {}).map(([key, v]) => [key, v === null ? NaN : v])) as unknown as ScreenPerf,
     horizons: horizons.map(({ o, s, t, r, ...h }) => ({
       ...h,
       history: s.flatMap((si, i) =>

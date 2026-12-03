@@ -156,8 +156,8 @@ export const GUIDE: GuideSection[] = [
   /* ------------------------------------------------------------------ screener */
   {
     id: "screener-section",
-    title: "Index screeners",
-    intro: "The Screeners page runs every stock of an index through the forecast cone and ranks them, so you can spot stocks whose current setup looks better than usual. There is one tab per index: Nasdaq 100, S&P 500 (all members), EURO STOXX 50 and the 100 largest Russell 2000 stocks.",
+    title: "Screeners: indices and sectors",
+    intro: "The Screeners page runs every stock of an index or sector through the forecast cone and ranks them, so you can spot stocks whose current setup looks better than usual. There is one tab per index (Nasdaq 100, S&P 500, EURO STOXX 50, the 100 largest Russell 2000 stocks) and a Sectors tab with an overview of the 11 sectors and a ranking of each sector's 100 largest stocks.",
     entries: [
       {
         id: "screener",
@@ -225,6 +225,62 @@ export const GUIDE: GuideSection[] = [
           "Small caps are more volatile and less liquid. Real trading costs (wider bid–ask spreads) are often higher than the default 5 bps used in the backtests, so raise the cost setting on the detail page.",
           "Many of the largest Russell 2000 stocks got there by rising sharply, often recently. Their history is short or dominated by one big run, so signals and skill estimates are less reliable, and some will have too little history to screen at all.",
           "Survivorship bias is strongest here: today's biggest small caps are, by construction, recent winners.",
+        ],
+      },
+      {
+        id: "sector-overview",
+        title: "Sector overview",
+        tagline: "The 11 GICS sectors side by side: how they performed, what the models expect, and how broad that view is.",
+        what: [
+          "Each sector is represented by its Select Sector SPDR ETF (XLK technology, XLC communication services, XLY consumer discretionary, XLP consumer staples, XLV health care, XLF financials, XLI industrials, XLE energy, XLB materials, XLRE real estate, XLU utilities). The ETF is analysed exactly like a stock: the same signals, volatility model and forecast cone, so 'chance of a rise', 'expected', 'signal tilt' and 'skill' mean the same as in the stock tables. The S&P 500 (SPY) is shown at the bottom as the market reference.",
+          "Past performance columns: total return (with dividends) over 1 month, 3 months, year to date and 1 year, the annualised return over 3 years, the forecast volatility, and 'From high', the distance from the highest price of the last 52 weeks (0% = at a new high).",
+          "Click a column header to sort. Click a sector name to rank its 100 largest stocks with the same table as the index tabs.",
+        ],
+        read: [
+          "Momentum across sectors (the strongest sectors of the last 3–12 months continuing to outperform) is one of the better documented effects in finance, but it is weak, slow and prone to sharp reversals. Look for sectors where the ETF's outlook and the breadth of its stocks agree.",
+          "A sector with a high chance of a rise but a negative signal tilt is rising on its long-run habit, not on today's signals.",
+        ],
+        pitfalls: [
+          "There are only 11 sectors, so differences between them are noisy. A ranking that looks clear today is often reshuffled next quarter.",
+          "XLC only exists since 2018 and XLRE since 2015, so their walk-forward tests rest on fewer years.",
+        ],
+      },
+      {
+        id: "sector-breadth",
+        title: "Sector breadth",
+        tagline: "Summary of the forecasts for a sector's 100 largest stocks: is the whole sector in good shape, or only a few giants?",
+        what: [
+          "Sector ETFs are weighted by market value, so a handful of giants (for example Apple, Microsoft and Nvidia in technology) can dominate them. Breadth looks at the individual stocks instead, each counting equally.",
+          "Median chance: the middle value of the stocks' chance of a rise at the selected horizon. Tilting up: the share of stocks whose current signals push the outlook above their usual drift. Favourable: how many stocks meet the favourable-setup filter. Median 3 mo: the typical stock's return over the last 3 months, and the share of stocks within 5% of their 52-week high.",
+          "Breadth is filled in when you screen a sector's stocks, either by opening the sector, clicking 'Screen its stocks', or 'Screen the stocks of all 11 sectors' (about 1,100 stocks, several minutes on the first run of the day, then cached for 6 hours).",
+        ],
+        read: [
+          "ETF outlook strong and breadth strong: the move is broad-based. ETF strong but breadth weak: a few large stocks carry the sector, which tends to be more fragile.",
+        ],
+      },
+      {
+        id: "sector-stocks",
+        title: "Sector stock lists",
+        tagline: "The 100 largest US-listed stocks of each sector.",
+        what: [
+          "The list comes from the daily holdings file of the iShares Russell 3000 ETF (IWV), which covers about 98% of the US stock market and labels each holding with its GICS sector. Holdings are sorted by weight, which is proportional to free-float market value, and the top 100 per sector are kept. This includes mid caps beyond the S&P 500, especially in smaller sectors such as utilities or materials.",
+          "If that file is unavailable, the app falls back to the S&P 500 members of the sector (20–80 stocks depending on the sector) and shows a note.",
+          "Each sector tab works exactly like an index tab: ranking table, favourable setups and the cross-sectional check, here within the sector. Ranking within one sector removes most of the sector effect, so the check tests stock selection rather than sector timing.",
+        ],
+        pitfalls: [
+          "The smaller stocks in a 100-stock sector list can be mid caps with higher trading costs and shorter histories.",
+          "Survivorship bias applies as for the indices: the list is today's largest stocks.",
+        ],
+      },
+      {
+        id: "sector-rotation-check",
+        title: "Did ranking sectors work? (sector check)",
+        tagline: "The cross-sectional check applied to the 11 sector ETFs.",
+        what: [
+          "Same method as the check for stocks: at each past month-end, rank the sector ETFs by the selected metric (as it was known then) and compare with their realised returns over the horizon. Because there are only 11 sectors, the top and bottom groups are the top two and bottom two sectors.",
+        ],
+        pitfalls: [
+          "With 11 sectors the monthly rank correlations are very noisy, so even a genuinely useful ranking often shows 'no clear evidence'. Treat a positive result as a hint and a negative one as inconclusive.",
         ],
       },
       {
