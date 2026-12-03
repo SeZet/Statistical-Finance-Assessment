@@ -1,6 +1,7 @@
 // Compact per-stock summary for the index screeners. Runs the same models as the detail page
 // (signals, GARCH, HMM, ML, forecast cone) on a shorter window so a whole index fits in a few requests.
 import { buildModels, type Bar } from "./analyze";
+import { currentQuarterTrend, nextReport, revision90, type EarningsData } from "./earnings";
 import type { FanSnapshot } from "./forecast";
 
 export const SCREEN_HORIZONS = [20, 30, 60, 126];
@@ -35,7 +36,18 @@ export interface ScreenRow {
   /** Past performance from adjusted closes: total returns over 1, 3, 6, 12 months, year to date,
    *  annualised 3 years, and the current distance from the 52-week high. NaN if too short. */
   perf: ScreenPerf;
+  /** Earnings snapshot (EODHD), null when unavailable. */
+  earn?: ScreenEarnings | null;
   horizons: ScreenHorizon[];
+}
+
+export interface ScreenEarnings {
+  next: string | null;
+  lastDate: string | null;
+  lastSurprisePct: number | null;
+  rev90: number | null;
+  /** whether the earnings signals entered the forecast */
+  used: boolean;
 }
 
 export interface ScreenPerf {
@@ -69,8 +81,20 @@ export function screenPerf(bars: Bar[]): ScreenPerf {
   };
 }
 
-export function screenStock(symbol: string, name: string, source: string, bars: Bar[], currency = "USD"): ScreenRow {
-  const m = buildModels(bars, { maxBars: SCREEN_BARS });
+export function screenStock(symbol: string, name: string, source: string, bars: Bar[], currency = "USD", earnings: EarningsData | null = null): ScreenRow {
+  const m = buildModels(bars, { maxBars: SCREEN_BARS, earnings });
+  const asOf = bars[bars.length - 1].date;
+  const lastRep = earnings?.reports.filter((r) => r.actual !== null).at(-1) ?? null;
+  const live = earnings ? currentQuarterTrend(earnings, asOf) : null;
+  const earn: ScreenEarnings | null = earnings
+    ? {
+        next: nextReport(earnings, asOf)?.reportDate ?? null,
+        lastDate: lastRep?.reportDate ?? null,
+        lastSurprisePct: lastRep?.surprisePct ?? null,
+        rev90: live ? revision90(live) : null,
+        used: m.signals.some((x) => x.family === "Earnings & analysts"),
+      }
+    : null;
   const last = m.fan.lastPrice;
   return {
     symbol,
@@ -83,6 +107,7 @@ export function screenStock(symbol: string, name: string, source: string, bars: 
     volAnnual: m.garch.currentVolAnnual,
     regimeTurbulent: m.hmm.currentTurbulent,
     perf: screenPerf(bars),
+    earn,
     horizons: m.fan.horizons
       .filter((h) => SCREEN_HORIZONS.includes(h.horizon))
       .map((h) => ({

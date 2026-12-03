@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
 import ReportView from "@/components/report";
 import { benchmarkFor, currencyOf } from "@/lib/markets";
+import type { EarningsData } from "@/lib/earnings";
 import { Info } from "@/components/ui";
 
 interface History {
@@ -21,6 +22,17 @@ async function load(symbol: string): Promise<History> {
   return json as History;
 }
 
+type EarningsResponse = { available: boolean; reason?: string; data?: EarningsData };
+
+async function loadEarnings(symbol: string): Promise<EarningsResponse> {
+  try {
+    const res = await fetch(`/api/earnings?symbol=${encodeURIComponent(symbol)}`);
+    return (await res.json()) as EarningsResponse;
+  } catch (e) {
+    return { available: false, reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "KO", "SAP.DE", "SPY"];
 
 export default function Home() {
@@ -31,6 +43,7 @@ export default function Home() {
   const [bench, setBench] = useState<History | null>(null);
   const [benchInfo, setBenchInfo] = useState(benchmarkFor("SPY"));
   const [models, setModels] = useState<Models | null>(null);
+  const [earningsNote, setEarningsNote] = useState("");
   const [costBps, setCostBps] = useState(5);
   const [allowShort, setAllowShort] = useState(false);
 
@@ -44,7 +57,11 @@ export default function Home() {
     try {
       // US stocks are compared with SPY, euro-area listings (e.g. SAP.DE) with the EURO STOXX 50
       const bi = benchmarkFor(symbol);
-      const [s, b] = await Promise.all([load(symbol), symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null)]);
+      const [s, b, e] = await Promise.all([
+        load(symbol),
+        symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null),
+        symbol.startsWith("^") ? Promise.resolve<EarningsResponse>({ available: false, reason: "Indices have no earnings." }) : loadEarnings(symbol),
+      ]);
       if (s.bars.length < 800)
         throw new Error(
           `Only ${s.bars.length} trading days of history for ${symbol} from ${s.source} (${s.bars[0]?.date ?? "?"} to ${s.bars.at(-1)?.date ?? "?"}). At least ~3 years of daily data are needed for honest backtests. Details: /api/history?symbol=${symbol}&debug=1`,
@@ -55,7 +72,8 @@ export default function Home() {
       setStatus("computing");
       // let the browser paint the "computing" state before the heavy work
       await new Promise((r) => setTimeout(r, 30));
-      setModels(buildModels(s.bars));
+      setEarningsNote(e.available ? "" : e.reason ?? "");
+      setModels(buildModels(s.bars, { earnings: e.available ? e.data ?? null : null }));
       setStatus("done");
       const url = new URL(window.location.href);
       url.searchParams.set("t", symbol);
@@ -143,7 +161,7 @@ export default function Home() {
           {status === "loading" ? "Downloading price history…" : "Fitting GARCH, HMM, AR and ML models walk-forward. This takes a few seconds…"}
         </div>
       )}
-      {status === "done" && report && stock && <ReportView report={report} source={stock.source} />}
+      {status === "done" && report && stock && <ReportView report={report} source={stock.source} earningsNote={earningsNote} />}
       {status === "idle" && (
         <section className="card intro">
           <h3>What you get</h3>

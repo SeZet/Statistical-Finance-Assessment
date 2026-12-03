@@ -14,6 +14,7 @@ import {
   evaluate,
   verdictFor,
 } from "./backtest";
+import { earningsSeries, type EarningsData, type EarningsSeries } from "./earnings";
 import { GarchResult, analyzeGarch } from "./garch";
 import { buildFan, type FanResult } from "./forecast";
 import { HmmResult, analyzeHmm } from "./hmm";
@@ -103,7 +104,12 @@ export interface Models {
   forecasts: Record<string, Record<number, Forecast>>;
   /** Forecast cone fusing all signals (see lib/forecast.ts). */
   fan: FanResult;
+  /** Earnings / estimate data (EODHD) if available, and the aligned signal series built from it. */
+  earnings: { data: EarningsData; series: EarningsSeries } | null;
 }
+
+/** Earnings signals need enough reported quarters to estimate anything. */
+export const MIN_EARNINGS_REPORTS = 8;
 
 export interface SignalReport {
   signal: { id: string; name: string; family: string; guideAnchor: string; kind: string };
@@ -150,7 +156,7 @@ export interface Report {
 }
 
 /** Expensive, option-independent part: indicators and walk-forward model forecasts. */
-export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS } = {}): Models {
+export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = null }: { maxBars?: number; earnings?: EarningsData | null } = {}): Models {
   const bars = barsAll.slice(-maxBars);
   const dates = bars.map((b) => b.date);
   const prices = bars.map((b) => b.adjClose);
@@ -436,6 +442,47 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS } = {}): Models
     },
   ];
 
+  // ---------- earnings & analyst signals (EODHD) ----------
+  let earn: Models["earnings"] = null;
+  if (earnings && earnings.reports.filter((x) => x.actual !== null).length >= MIN_EARNINGS_REPORTS) {
+    const series = earningsSeries(dates, prices, ev, earnings);
+    earn = { data: earnings, series };
+    const has = (xs: number[]) => xs.filter(isNum).length >= 252;
+    if (has(series.sue))
+      signals.push({
+        id: "pead",
+        name: "Earnings surprise (post-earnings drift)",
+        family: "Earnings & analysts",
+        guideAnchor: "pead",
+        kind: "bucket",
+        values: series.sue,
+        bucketing: { type: "fixed", edges: [-1.5, -0.5, 0.5, 1.5], labels: ["Big miss (SUE ≤ −1.5)", "Miss (−1.5 to −0.5)", "In line (±0.5)", "Beat (0.5 to 1.5)", "Big beat (SUE ≥ 1.5)"] },
+        formatValue: (v) => `SUE ${v >= 0 ? "+" : ""}${v.toFixed(2)}`,
+      });
+    if (has(series.reaction))
+      signals.push({
+        id: "earnreact",
+        name: "Earnings-day price reaction",
+        family: "Earnings & analysts",
+        guideAnchor: "earnings-reaction",
+        kind: "bucket",
+        values: series.reaction,
+        bucketing: { type: "fixed", edges: [-2, -0.75, 0.75, 2], labels: ["Sharp drop (≤ −2σ)", "Drop (−2σ to −0.75σ)", "Muted (±0.75σ)", "Rise (0.75σ to 2σ)", "Sharp rise (≥ 2σ)"] },
+        formatValue: (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}σ`,
+      });
+    if (has(series.revision))
+      signals.push({
+        id: "revision",
+        name: "Analyst estimate revisions (90 days)",
+        family: "Earnings & analysts",
+        guideAnchor: "estimate-revisions",
+        kind: "bucket",
+        values: series.revision,
+        bucketing: { type: "fixed", edges: [-0.05, -0.01, 0.01, 0.05], labels: ["Cut > 5%", "Cut 1–5%", "Unchanged (±1%)", "Raised 1–5%", "Raised > 5%"] },
+        formatValue: (v) => `${v >= 0 ? "+" : ""}${pct(v)}`,
+      });
+  }
+
   const bands = { upper: [] as number[], lower: [] as number[], mid: sma(prices, 20) };
   const sd20 = prices.map((_, i) => (i >= 19 ? stdOf(prices.slice(i - 19, i + 1)) : NaN));
   bands.upper = bands.mid.map((m, i) => m + 2 * sd20[i]);
@@ -462,6 +509,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS } = {}): Models
     ml: mlReport,
     arOrder: ar.model?.p ?? 0,
     overlays: { sma50, sma200, bbUpper: bands.upper, bbLower: bands.lower, bbMid: bands.mid, rsi14 },
+    earnings: earn,
   };
   return { ...models, fan: buildFan(models as Models, HORIZONS) };
 }

@@ -782,7 +782,7 @@ export const GUIDE: GuideSection[] = [
         id: "q-value",
         title: "q-value (false discovery rate)",
         tagline: "A p-value corrected for running many tests at once.",
-        what: ["The app runs 12 signals × 5 horizons = 60 tests. Using the Benjamini–Hochberg procedure, each p-value is converted into a q-value: the expected share of false discoveries if you accepted all results with a q-value at least this small."],
+        what: ["The app runs 12 price-based signals × 5 horizons = 60 tests, or 75 when the three earnings signals are available. Using the Benjamini–Hochberg procedure, each p-value is converted into a q-value: the expected share of false discoveries if you accepted all results with a q-value at least this small."],
         read: ["q < 0.05 is the bar for \"Evidence of edge\". Expect most q-values to be well above 0.1 for liquid US stocks."],
       },
       {
@@ -858,6 +858,75 @@ export const GUIDE: GuideSection[] = [
         title: "Regime change and edge decay",
         tagline: "Markets change. Yesterday's pattern may not be tomorrow's.",
         what: ["Rule changes, new market participants, high-frequency trading and the publication of anomalies all erode edges. A signal that worked from 2005 to 2015 may have stopped since. Look at the equity curve's recent years specifically."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ earnings */
+  {
+    id: "earnings-section",
+    title: "Earnings & analyst estimates",
+    intro:
+      "Three signals built from company reports and analyst forecasts (data from EODHD). They are backtested exactly like the price-based signals and fed into the combined forecast. They appear only when the site has an EODHD key and the stock has at least 8 reported quarters.",
+    entries: [
+      {
+        id: "earnings-data",
+        title: "Earnings data source",
+        tagline: "Report dates, reported vs expected earnings per share (EPS), and the analyst consensus, from EODHD.",
+        what: [
+          "Two EODHD services are used: the earnings calendar (every past and upcoming report with its date, whether it came before the open or after the close, actual EPS, consensus estimate and the surprise) and Earnings Trends (for each fiscal quarter and year: the consensus EPS now and 7, 30, 60 and 90 days ago, the number of analysts, and how many raised or cut their estimate in the last 7 and 30 days).",
+          "Both are requested for a whole screener batch at once, so the S&P 500 costs about 200 API calls, far below the plan's daily limit. Results are cached for 6 hours. The 'Earnings' column in the screeners shows the next report date, the last surprise and the 90-day change in the consensus.",
+          "Point in time: a report counts only from the first close at which it was public. Reports released after the close or at an unknown time count from the next trading day. This avoids using news before you could have traded on it.",
+          "A scheduled job saves the full consensus for all screened stocks every weekday to a separate branch of the repository. EODHD keeps only 'now and up to 90 days ago', so these snapshots build a true day-by-day history of estimate revisions for future backtests.",
+        ],
+        pitfalls: [
+          "EODHD has no history of individual analyst upgrades and downgrades or price-target changes; only the consensus numbers.",
+          "Some companies report adjusted EPS, others GAAP EPS, and the data source does not always say which. Surprises compare like with like within one company, but levels are not comparable across companies.",
+          "European coverage of estimates can be thinner than for US stocks.",
+        ],
+      },
+      {
+        id: "pead",
+        title: "Earnings surprise (post-earnings drift)",
+        tagline: "After a clear beat, prices have tended to keep drifting up for weeks; after a clear miss, down.",
+        formula: "SUE = (actual EPS − consensus) ÷ spread of the previous 8 surprises (at least 4)\nLive for 63 trading days after the report",
+        what: [
+          "Post-earnings announcement drift (PEAD) is one of the longest-documented anomalies in finance (Ball & Brown 1968, Bernard & Thomas 1989): markets under-react to earnings news, so part of the move comes after the announcement. SUE (standardised unexpected earnings) measures how surprising a result was relative to this company's usual surprises, so a 5% beat at a company that always beats by 5% is 'in line'.",
+          "The backtest groups days by the SUE of the latest report (big miss, miss, in line, beat, big beat) and checks, walk-forward, whether returns over the following weeks differed. Outside the 63 days after a report the signal is off.",
+        ],
+        read: ["A bullish lean after a big beat that also shows 'Evidence of edge' for this stock is the strongest form of this signal. Many studies find the drift has weakened for large, heavily followed US stocks since the 2000s."],
+        pitfalls: ["Most large companies 'beat' most of the time because companies guide analysts low. That is why the surprise is measured against the company's own history of surprises, not against zero."],
+      },
+      {
+        id: "earnings-reaction",
+        title: "Earnings-day price reaction",
+        tagline: "How strongly the price reacted to the report, in units of normal daily volatility.",
+        formula: "Reaction = log return from the last close before the news to the close one day after it ÷ (normal daily vol × √days)",
+        what: [
+          "The market's own verdict on the report, which also captures guidance, revenue and margins that the EPS surprise misses. A large reaction relative to the stock's normal volatility has historically been followed by drift in the same direction (Chan, Jegadeesh & Lakonishok 1996). The signal starts after the reaction is complete and stays on for 63 trading days.",
+        ],
+        pitfalls: ["Reactions on days with big market moves mix company news with market news; the reaction is not market-adjusted."],
+      },
+      {
+        id: "estimate-revisions",
+        title: "Analyst estimate revisions",
+        tagline: "Whether analysts have been raising or cutting their EPS forecasts over the last 90 days.",
+        formula: "Revision = (consensus now − consensus 90 days ago) ÷ |consensus 90 days ago|   (denominator at least 0.10)",
+        what: [
+          "Analysts tend to revise slowly and in steps, so a consensus that has been rising tends to keep rising, and prices have historically followed. Estimate-revision momentum is a standard factor in professional quant models.",
+          "Today's value uses the live consensus for the next quarter to be reported. For the backtest the app uses the consensus record EODHD kept for each past quarter, which reflects the 90 days before that quarter's report, and only from the report date on. This is an approximation of a point-in-time history: the exact date EODHD froze each record is not documented. The daily snapshots will gradually replace this with exact history.",
+          "The Earnings & analysts tab shows the full consensus table (current and next quarter and fiscal year, low–high range, analyst count, 7/30/60/90 days ago, up/down revisions in the last 30 days).",
+        ],
+        pitfalls: ["With only one value per quarter, the revision backtest rests on few independent observations. Treat it as weaker evidence than the price-based signals."],
+      },
+      {
+        id: "earnings-signals",
+        title: "Earnings signals in the analysis",
+        tagline: "How the three earnings signals are tested and combined.",
+        what: [
+          "They are bucket signals like RSI or momentum: walk-forward, refitted every 21 days, with costs, Benjamini–Hochberg q-values (now over 75 tests) and the same verdicts. They also enter the signal fusion behind the forecast cone and the screeners, where the ridge regression gives them weight only if they added predictive value for that stock in the past.",
+        ],
+        pitfalls: ["The tests need at least 8 reported quarters, and 20 years of data gives only about 80 reports, so confidence intervals are wide."],
       },
     ],
   },

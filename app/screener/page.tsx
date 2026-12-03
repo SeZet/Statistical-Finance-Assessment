@@ -28,6 +28,8 @@ const CONCURRENCY = 8;
 
 const EMPTY: IndexState = { rows: {}, errors: {}, done: 0, total: 0, running: false, members: [], listSource: "" };
 
+const fmtShortDate = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 export default function Screener() {
   // `index` is the universe on screen: an index id, "sectors" (overview) or "sector-<id>"
   const [index, setIndex] = useState<string>("ndx");
@@ -326,6 +328,7 @@ export default function Screener() {
                 <th>Signal skill <Info anchor="fan-skill" /></th>
                 <th className="r">Bands held <Info anchor="fan-calibration" /></th>
                 <th className="r">Volatility</th>
+                <th>Earnings <Info anchor="earnings-data" /></th>
                 <th>Setup</th>
               </tr>
             </thead>
@@ -367,6 +370,19 @@ export default function Screener() {
                   </td>
                   <td className="r">{fmtPct(hz.in90, 0)}</td>
                   <td className="r">{fmtPct(r.volAnnual, 0)}</td>
+                  <td className="small">
+                    {r.earn ? (
+                      <>
+                        {r.earn.next ? <>next {fmtShortDate(r.earn.next)}</> : <span className="muted">no date</span>}
+                        <div className="muted">
+                          {r.earn.lastSurprisePct !== null ? <>last {fmtPct(r.earn.lastSurprisePct / 100, 0, true)}</> : ""}
+                          {r.earn.rev90 !== null ? <> · est. {fmtPct(r.earn.rev90, 0, true)}</> : ""}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="muted">–</span>
+                    )}
+                  </td>
                   <td>{favourable(hz) ? <Badge kind="bull">Favourable</Badge> : ""}</td>
                 </tr>
               ))}
