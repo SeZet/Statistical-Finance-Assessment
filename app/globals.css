@@ -205,3 +205,5 @@ button.link.tk:hover { text-decoration: underline; }
 table.screen tr.group th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink2); font-weight: 600; border-bottom: 0; padding-bottom: 0; }
 table.screen .sep { border-left: 1px solid var(--line); }
 table.screen tr.ref td { background: #fafafa; border-top: 2px solid var(--line); }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 16px; }
+@media (max-width: 960px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

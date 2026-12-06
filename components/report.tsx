@@ -10,13 +10,15 @@ import { drawdown } from "@/lib/indicators";
 import { C, PriceChart, SeriesChart, SignedBars, pctFmt } from "./charts";
 import { Badge, Card, Info, Seg, Stat } from "./ui";
 import { FanCard } from "./fan";
+import EarningsTab from "./earnings";
 
-type Tab = "overview" | "performance" | "signals" | "volatility" | "regimes" | "seasonality" | "ml";
+type Tab = "overview" | "performance" | "signals" | "earnings" | "volatility" | "regimes" | "seasonality" | "ml";
 
 const TABS: { v: Tab; l: string }[] = [
   { v: "overview", l: "Overview" },
   { v: "performance", l: "Past performance" },
   { v: "signals", l: "Signals & backtests" },
+  { v: "earnings", l: "Earnings & analysts" },
   { v: "volatility", l: "Volatility (GARCH)" },
   { v: "regimes", l: "Regimes (HMM)" },
   { v: "seasonality", l: "Seasonality" },
@@ -25,7 +27,7 @@ const TABS: { v: Tab; l: string }[] = [
 
 const tone = (x: number) => (isNum(x) ? (x >= 0 ? "pos" : "neg") : undefined);
 
-export default function ReportView({ report, source }: { report: Report; source: string }) {
+export default function ReportView({ report, source, earningsNote = "" }: { report: Report; source: string; earningsNote?: string }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [h, setH] = useState(10);
   return (
@@ -51,6 +53,7 @@ export default function ReportView({ report, source }: { report: Report; source:
       {tab === "overview" && <Overview report={report} onOpenSignals={(hh) => { setH(hh); setTab("signals"); }} />}
       {tab === "performance" && <Performance report={report} />}
       {tab === "signals" && <Signals report={report} h={h} setH={setH} />}
+      {tab === "earnings" && <EarningsTab report={report} note={earningsNote} onOpenSignals={() => { setH(20); setTab("signals"); }} />}
       {tab === "volatility" && <Volatility report={report} />}
       {tab === "regimes" && <Regimes report={report} />}
       {tab === "seasonality" && <Seasonality report={report} />}

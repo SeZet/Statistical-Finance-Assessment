@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { SYMBOL_RE, fetchHistory } from "@/lib/data";
 import { syntheticBars } from "@/lib/demo";
 import { currencyOf } from "@/lib/markets";
+import { syntheticEarnings, type EarningsData } from "@/lib/earnings";
+import { eodhdKey, fetchEarningsData } from "@/lib/eodhd";
 import { compactRow, screenStock, type CompactRow } from "@/lib/screen";
 
 export const runtime = "nodejs";
@@ -18,17 +20,23 @@ export async function GET(req: NextRequest) {
   if (!symbols.length || symbols.length > MAX_PER_REQUEST || !symbols.every((s) => SYMBOL_RE.test(s))) {
     return NextResponse.json({ error: `Pass 1–${MAX_PER_REQUEST} valid tickers in ?symbols=` }, { status: 400 });
   }
+  // Earnings and estimates for the whole batch: 2 EODHD calls. Screening continues without them on any error.
+  const key = eodhdKey();
+  let earnings = new Map<string, EarningsData>();
+  if (key) earnings = await fetchEarningsData(symbols, key).catch(() => earnings);
   const results = await Promise.all(
     symbols.map(async (symbol): Promise<{ symbol: string; row?: CompactRow; error?: string }> => {
       try {
         if (symbol.startsWith("DEMO")) {
           // DEMO<n> = synthetic random walk; a suffix such as DEMO3.DE marks it as a euro listing
           const seed = parseInt(symbol.slice(4), 10) || 42;
-          return { symbol, row: compactRow(screenStock(symbol, `Synthetic demo stock ${seed}`, "Synthetic", syntheticBars(3100, seed), currencyOf(symbol))) };
+          const bars = syntheticBars(3100, seed);
+          const earn = syntheticEarnings(bars.map((b) => b.date), seed);
+          return { symbol, row: compactRow(screenStock(symbol, `Synthetic demo stock ${seed}`, "Synthetic", bars, currencyOf(symbol), earn)) };
         }
         const h = await fetchHistory(symbol, undefined, { preferFree: true });
         if (h.bars.length < 800) return { symbol, error: `Only ${h.bars.length} trading days of history` };
-        return { symbol, row: compactRow(screenStock(symbol, h.name, h.source, h.bars, h.currency || "USD")) };
+        return { symbol, row: compactRow(screenStock(symbol, h.name, h.source, h.bars, h.currency || "USD", earnings.get(symbol) ?? null)) };
       } catch (e) {
         return { symbol, error: e instanceof Error ? e.message : String(e) };
       }
