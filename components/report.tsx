@@ -27,7 +27,17 @@ const TABS: { v: Tab; l: string }[] = [
 
 const tone = (x: number) => (isNum(x) ? (x >= 0 ? "pos" : "neg") : undefined);
 
-export default function ReportView({ report, source, earningsNote = "" }: { report: Report; source: string; earningsNote?: string }) {
+export default function ReportView({
+  report,
+  source,
+  earningsNote = "",
+  hideTabs = [],
+}: {
+  report: Report;
+  source: string;
+  earningsNote?: string;
+  hideTabs?: string[];
+}) {
   const [tab, setTab] = useState<Tab>("overview");
   const [h, setH] = useState(10);
   return (
@@ -44,7 +54,7 @@ export default function ReportView({ report, source, earningsNote = "" }: { repo
         </div>
       </div>
       <nav className="tabs" aria-label="Report sections">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !hideTabs.includes(t.v)).map((t) => (
           <button key={t.v} className={tab === t.v ? "on" : ""} onClick={() => setTab(t.v)}>
             {t.l}
           </button>

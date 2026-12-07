@@ -216,3 +216,14 @@ table.screen tr.ref td { background: #fafafa; border-top: 2px solid var(--line);
 .suggestions .s-sym { font-weight: 700; }
 .suggestions .s-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .suggestions .s-tag { font-size: 12px; color: var(--ink2); }
+
+/* portfolio */
+.pf-add { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+.pf-add .search { flex: 1; min-width: 300px; }
+.pf-shares { display: flex; flex-direction: column; font-size: 13px; color: var(--ink2); gap: 4px; }
+.pf-shares input { width: 110px; font-size: 17px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 8px; }
+.pf-qty { width: 100px; text-align: right; font: inherit; padding: 4px 8px; border: 1px solid var(--line2); border-radius: 6px; }
+.pf-table { width: 100%; }
+.pf-table tfoot td, table.screen tfoot td { border-top: 2px solid var(--line); }
+.pf-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.pf-h { margin: 28px 0 4px; }
