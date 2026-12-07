@@ -332,6 +332,41 @@ export const GUIDE: GuideSection[] = [
     ],
   },
 
+  {
+    id: "portfolio-section",
+    title: "My portfolio",
+    intro: "The My portfolio page analyses the stocks you own as one combined position, with the same signals, backtests and forecast cone as a single stock.",
+    entries: [
+      {
+        id: "portfolio",
+        title: "How the portfolio is analysed",
+        tagline: "Your current holdings, carried back through history as if you had held them all along.",
+        formula: "Weight_i = shares_i × last price_i (in USD) ÷ total value\nPortfolio return(day) = Σ weight_i × return_i(day)   (adjusted prices, converted to USD)",
+        what: [
+          "Enter each stock and the number of shares. The list is saved in your browser only (nothing is sent to a server except the tickers needed to load prices). Clearing the browser's site data removes it.",
+          "The app downloads each holding's daily history, converts non-USD stocks to US dollars with the daily exchange rate (for example EUR→USD for SAP.DE), and builds one daily series: today's weights applied to every past day's returns. This is a constant-weight portfolio rebalanced daily, the standard way to ask how today's mix would have behaved. Dividends are included through adjusted prices. The series is scaled so its last value equals your portfolio's current value.",
+          "That series then goes through the full analysis: past performance against SPY, all price-based signals with walk-forward backtests and q-values, GARCH volatility, the market regime model, seasonality, machine learning and the forecast cone for 2 weeks to half a year. The cone shows a range for the total value of your portfolio.",
+          "The series starts on the first day when holdings worth at least 80% of today's value have prices. Stocks that listed later are left out (and the others re-weighted) until their first trading day. On days when one exchange is closed (for example a European holiday), that holding counts as unchanged.",
+        ],
+        pitfalls: [
+          "The history is hypothetical: you probably did not own this exact mix in the past, and today's weights partly reflect which stocks rose the most (a form of hindsight). Past performance numbers flatter recent winners.",
+          "Earnings signals are not run on the portfolio as a whole; open individual holdings for those.",
+          "Exchange-rate moves are part of the USD return for non-US stocks. A euro holding can lose value in dollars even if its euro price is flat.",
+        ],
+      },
+      {
+        id: "portfolio-holdings",
+        title: "Outlook per holding and contribution",
+        tagline: "Each holding's own forecast, and how much it adds to the portfolio's expected return.",
+        what: [
+          "The table runs each holding through the same models as the screeners (last 12 years of data) and shows its chance of a rise, expected change, 90% range, signal tilt and skill for the selected horizon.",
+          "Contribution = weight × the holding's expected return. The sum over all holdings is a simple bottom-up expectation. The portfolio analysis below instead models the combined series directly; it accounts for diversification (holdings that move together or offset each other), so its range is usually narrower than the holdings' ranges suggest.",
+        ],
+        read: ["A holding with a large weight and a weak outlook is where the portfolio's risk is concentrated. Compare weights with the 90% ranges to see which positions drive the swings."],
+      },
+    ],
+  },
+
   /* ------------------------------------------------------------------ 2 */
   {
     id: "data-section",

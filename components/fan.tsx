@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { HORIZON_LABELS } from "@/lib/analyze";
 import type { FanResult } from "@/lib/forecast";
-import { fmtDate, fmtNum, fmtP, fmtPct, fmtPrice } from "@/lib/format";
+import { fmtDate, fmtNum, fmtP, fmtPct, fmtPrice, fmtAxisPrice } from "@/lib/format";
 import { isNum } from "@/lib/stats";
 import { C, SignedBars } from "./charts";
 import { Badge, Card, Info, Seg } from "./ui";
@@ -110,7 +110,7 @@ export function FanCard({ fan, dates, prices }: { fan: FanResult; dates: string[
         <ComposedChart data={data} margin={{ top: 18, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="d" stroke={C.axis} tick={{ fill: C.ink2, fontSize: 12 }} tickLine={false} tickFormatter={(d: string) => d.slice(0, 7)} minTickGap={60} />
-          <YAxis stroke={C.axis} tick={{ fill: C.ink2, fontSize: 12 }} tickLine={false} width={64} domain={["auto", "auto"]} tickFormatter={(v: number) => fmtPrice(v)} />
+          <YAxis stroke={C.axis} tick={{ fill: C.ink2, fontSize: 12 }} tickLine={false} width={64} domain={["auto", "auto"]} tickFormatter={(v: number) => fmtAxisPrice(v)} />
           <Tooltip content={({ active, label, payload }) => <FanTip active={active} label={label as string} payload={payload as never} />} />
           <Legend wrapperStyle={{ fontSize: 12, color: C.ink2 }} />
           <Area dataKey="band90" name="90% range" stroke="none" fill={C.s1} fillOpacity={0.14} isAnimationActive={false} connectNulls={false} />

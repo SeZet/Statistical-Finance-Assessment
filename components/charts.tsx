@@ -17,7 +17,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { downsample, fmtDate, fmtPct, fmtPrice } from "@/lib/format";
+import { downsample, fmtDate, fmtPct, fmtPrice, fmtAxisPrice } from "@/lib/format";
 
 export const C = {
   ink: "#191919",
@@ -133,7 +133,7 @@ export function PriceChart(props: {
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="d" {...axisProps} tickFormatter={yearTick} minTickGap={60} />
-          <YAxis {...axisProps} scale={log ? "log" : "auto"} domain={["auto", "auto"]} width={64} tickFormatter={(v) => fmtPrice(v)} allowDataOverflow />
+          <YAxis {...axisProps} scale={log ? "log" : "auto"} domain={["auto", "auto"]} width={64} tickFormatter={(v) => fmtAxisPrice(v)} allowDataOverflow />
           <Tooltip content={({ active, label, payload }) => <Tip active={active} label={label as string} rows={rowsFrom(payload as unknown as Payload, fmtPrice)} />} />
           <Legend wrapperStyle={{ fontSize: 12, color: C.ink2 }} />
           {bands && <Line dataKey="upper" name="Upper Bollinger band" stroke={C.band} strokeDasharray="3 3" dot={false} strokeWidth={1} isAnimationActive={false} />}
