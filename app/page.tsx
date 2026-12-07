@@ -1,8 +1,9 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
 import ReportView from "@/components/report";
+import SearchBox from "@/components/search";
 import { benchmarkFor, currencyOf } from "@/lib/markets";
 import type { EarningsData } from "@/lib/earnings";
 import { Info } from "@/components/ui";
@@ -99,32 +100,21 @@ export default function Home() {
     });
   }, [models, stock, bench, benchInfo, costBps, allowShort]);
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    analyse(input);
-  }
-
   return (
     <main className="container">
       <section className="hero">
         <h1>Statistical stock assessment</h1>
         <p className="lead">
-          Enter a US ticker to see how the stock has behaved and what a dozen statistical approaches say about the next 2, 4, 6 and 12 weeks and
+          Enter a ticker or company name to see how the stock has behaved and what a dozen statistical approaches say about the next 2, 4, 6 and 12 weeks and
           half a year, each tested honestly on data it had not seen.
         </p>
-        <form className="search" onSubmit={onSubmit}>
-          <input
-            aria-label="Ticker symbol"
-            placeholder="Ticker, e.g. AAPL"
-            value={input}
-            onChange={(e) => setInput(e.target.value.toUpperCase())}
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-          <button type="submit" disabled={status === "loading" || status === "computing"}>
-            {status === "loading" ? "Loading data…" : status === "computing" ? "Running models…" : "Analyse"}
-          </button>
-        </form>
+        <SearchBox
+          value={input}
+          onChange={setInput}
+          onPick={analyse}
+          busy={status === "loading" || status === "computing"}
+          buttonLabel={status === "loading" ? "Loading data…" : status === "computing" ? "Running models…" : "Analyse"}
+        />
         <div className="options">
           <label>
             Trading cost per trade <Info anchor="costs" />
