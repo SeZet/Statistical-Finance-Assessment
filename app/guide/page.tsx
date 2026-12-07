@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { GUIDE } from "@/lib/guide-content";
 
 export const metadata: Metadata = {
@@ -24,6 +25,9 @@ export default function GuidePage() {
         <p>
           Every indicator, model and metric in the app, explained in plain language: what it is, how it is calculated, how to read it, and where
           it can mislead you. The <b>?</b> buttons in the app link straight to the relevant entry.
+        </p>
+        <p className="callout subtle">
+          New to quantitative finance? Start with the short beginner course on the <Link href="/learn">Learn</Link> page, then come back here as a reference.
         </p>
         {GUIDE.map((s) => (
           <section key={s.id} id={s.id}>
