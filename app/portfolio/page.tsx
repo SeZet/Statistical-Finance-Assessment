@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CRYPTO_CALENDAR, STOCK_CALENDAR, isCryptoSymbol } from "@/lib/calendar";
 import { HORIZON_LABELS, buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
 import { fmtDate, fmtNum, fmtPct, fmtPrice } from "@/lib/format";
 import { currencySign } from "@/lib/markets";
@@ -153,7 +154,8 @@ export default function PortfolioPage() {
       setStatus("computing");
       await new Promise((r) => setTimeout(r, 30));
       if (p.bars.length < 300) throw new Error(`Only ${p.bars.length} trading days of combined history, too few to analyse.`);
-      setModels(buildModels(p.bars));
+      // an all-crypto portfolio trades every day; anything with stocks uses the stock calendar
+      setModels(buildModels(p.bars, { calendar: ok.every((y) => isCryptoSymbol(y.x.symbol)) ? CRYPTO_CALENDAR : STOCK_CALENDAR }));
       setStatus("done");
 
       // per-holding outlook from the screener endpoint (cached server-side), in the background

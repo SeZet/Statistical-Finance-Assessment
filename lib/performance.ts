@@ -68,14 +68,14 @@ export interface BetaStats {
   window: string;
 }
 
-export function perfStats(dates: string[], p: number[]): PerfStats {
+export function perfStats(dates: string[], p: number[], year = TRADING_DAYS): PerfStats {
   const r = simpleReturns(p).slice(1);
   const n = r.length;
-  const years = n / TRADING_DAYS;
+  const years = n / year;
   const total = p[p.length - 1] / p[0] - 1;
   const cagr = Math.pow(1 + total, 1 / years) - 1;
-  const vol = std(r) * Math.sqrt(TRADING_DAYS);
-  const downside = Math.sqrt(mean(r.map((x) => Math.min(x, 0) ** 2))) * Math.sqrt(TRADING_DAYS);
+  const vol = std(r) * Math.sqrt(year);
+  const downside = Math.sqrt(mean(r.map((x) => Math.min(x, 0) ** 2))) * Math.sqrt(year);
   const dd = drawdown(p);
   let trough = 0;
   for (let i = 1; i < dd.length; i++) if (dd[i] < dd[trough]) trough = i;
@@ -89,7 +89,7 @@ export function perfStats(dates: string[], p: number[]): PerfStats {
   }
   const sorted = [...r].sort((a, b) => a - b);
   const k = Math.max(1, Math.floor(0.05 * n));
-  const annMean = mean(r) * TRADING_DAYS;
+  const annMean = mean(r) * year;
   return {
     start: dates[0],
     end: dates[dates.length - 1],
@@ -188,12 +188,13 @@ export function betaStats(
   bDates: string[],
   bp: number[],
   years = 3,
+  year = TRADING_DAYS,
 ): BetaStats | null {
   const bMap = new Map<string, number>();
   bDates.forEach((d, i) => bMap.set(d, bp[i]));
   const rs: number[] = [];
   const rb: number[] = [];
-  const startIdx = Math.max(1, dates.length - years * TRADING_DAYS);
+  const startIdx = Math.max(1, dates.length - years * year);
   for (let i = startIdx; i < dates.length; i++) {
     const b1 = bMap.get(dates[i]);
     const b0 = bMap.get(dates[i - 1]);
@@ -209,9 +210,9 @@ export function betaStats(
   return {
     beta,
     correlation: rho,
-    alphaAnnual: alphaDaily * TRADING_DAYS,
+    alphaAnnual: alphaDaily * year,
     rSquared: rho * rho,
-    window: `last ${Math.round(rs.length / TRADING_DAYS)} years of daily returns`,
+    window: `last ${Math.round(rs.length / year)} years of daily returns`,
   };
 }
 

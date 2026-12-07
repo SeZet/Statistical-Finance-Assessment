@@ -38,13 +38,24 @@ const axisProps = {
   tickLine: false,
 };
 
+/** Visible history in years (by date, so it works for 5-day stock and 7-day crypto weeks alike). */
 const RANGES: [string, number][] = [
-  ["1Y", 252],
-  ["3Y", 756],
-  ["5Y", 1260],
-  ["10Y", 2520],
+  ["1Y", 1],
+  ["3Y", 3],
+  ["5Y", 5],
+  ["10Y", 10],
   ["Max", Infinity],
 ];
+
+/** Index of the first date within the last `years` years. */
+export function startIndexForYears(dates: string[], years: number): number {
+  if (!Number.isFinite(years) || !dates.length) return 0;
+  const end = new Date(dates[dates.length - 1] + "T00:00:00Z");
+  end.setUTCMonth(end.getUTCMonth() - Math.round(years * 12));
+  const from = end.toISOString().slice(0, 10);
+  const i = dates.findIndex((d) => d >= from);
+  return i < 0 ? 0 : i;
+}
 
 export function RangePicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
@@ -100,12 +111,12 @@ export function PriceChart(props: {
   bbUpper: number[];
   bbLower: number[];
 }) {
-  const [range, setRange] = useState(1260);
+  const [range, setRange] = useState(5);
   const [log, setLog] = useState(false);
   const [bands, setBands] = useState(true);
   const data = useMemo(() => {
     const n = props.dates.length;
-    const start = Math.max(0, n - (Number.isFinite(range) ? range : n));
+    const start = Math.min(n, startIndexForYears(props.dates, range));
     const rows = [];
     for (let i = start; i < n; i++)
       rows.push({
@@ -161,7 +172,7 @@ export function SeriesChart(props: {
   const [range, setRange] = useState(props.defaultRange ?? Infinity);
   const data = useMemo(() => {
     const n = props.dates.length;
-    const start = Math.max(0, n - (Number.isFinite(range) ? range : n));
+    const start = Math.min(n, startIndexForYears(props.dates, range));
     const rows: Record<string, number | string>[] = [];
     for (let i = start; i < n; i++) {
       const row: Record<string, number | string> = { d: props.dates[i] };
