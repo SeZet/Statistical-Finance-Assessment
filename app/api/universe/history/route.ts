@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (index !== "spx" && index !== "sx5e")
     return NextResponse.json({ available: false, reason: "Historical members are only available for the S&P 500 (and, where EODHD has it, the EURO STOXX 50)." });
   const key = eodhdKey();
-  if (!key) return NextResponse.json({ available: false, reason: "EODHD_API_KEY is not set on the server, so historical index members are not available." });
+  if (!key) return NextResponse.json({ available: false, reason: "The EODHD key is not visible to the server (see /api/eodhd-status), so historical index members are not available." });
   try {
     const history = await fetchIndexHistory(index, key);
     if (!history)
