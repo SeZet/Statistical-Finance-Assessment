@@ -74,6 +74,22 @@ surprise (SUE, post-earnings drift), earnings-day reaction, and 90-day consensus
 every weekday to the `estimate-snapshots` branch (`data/estimates/YYYY/YYYY-MM-DD.csv.gz`) to build a
 point-in-time revision history; `vercel.json` stops that branch from triggering deployments.
 
+## Fundamentals and life cycle phases (EODHD)
+
+With the same `EODHD_API_KEY` (Fundamentals plan), `/api/fundamentals?symbol=` and the screener batches load quarterly and
+yearly statements (`/fundamentals`, 10 API calls per ticker, cached for a day). `lib/fundamentals.ts` builds point-in-time
+snapshots (statements count from the close after their filing date; 12-month flows; split-safe market value), 16 metrics in
+four pillars (value, quality, financial health, growth) and classifies each quarter into five life cycle phases: Start up,
+Hyper growth, Operating leverage, Capital return and Decline (cash-flow sign patterns after Dickinson 2011, plus sales growth,
+margin change and payouts). Each phase has its own metric weights (`PHASE_WEIGHTS`).
+
+* The analyser gets a "Fundamentals & life cycle" tab and three walk-forward signals: a plain composite, a life-cycle-weighted
+  composite (both as percentiles of the stock's own history) and the phase itself.
+* The screeners get a "Fundamentals & life cycle" view (`&view=fund`): sector-relative percentiles per month, plain vs
+  life-cycle composite, and a cross-sectional check (`lib/factors.ts`: rank IC, top-minus-bottom quintile, BH q-values, a paired
+  test of life cycle vs plain, and results per phase).
+* The portfolio's per-holding table shows each holding's phase and the portfolio's phase mix. Crypto, ETFs and indices are skipped.
+
 ## Deploy to Vercel
 
 1. Sign in at https://vercel.com with your GitHub account (the free Hobby plan is enough).
