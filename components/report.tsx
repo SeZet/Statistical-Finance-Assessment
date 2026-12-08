@@ -11,14 +11,16 @@ import { C, PriceChart, SeriesChart, SignedBars, pctFmt } from "./charts";
 import { Badge, Card, Info, Seg, Stat } from "./ui";
 import { FanCard } from "./fan";
 import EarningsTab from "./earnings";
+import CorporateTab, { type CorporateNotes } from "./corporate";
 
-type Tab = "overview" | "performance" | "signals" | "earnings" | "volatility" | "regimes" | "seasonality" | "ml";
+type Tab = "overview" | "performance" | "signals" | "earnings" | "corporate" | "volatility" | "regimes" | "seasonality" | "ml";
 
 const TABS: { v: Tab; l: string }[] = [
   { v: "overview", l: "Overview" },
   { v: "performance", l: "Past performance" },
   { v: "signals", l: "Signals & backtests" },
   { v: "earnings", l: "Earnings & analysts" },
+  { v: "corporate", l: "Insiders & dividends" },
   { v: "volatility", l: "Volatility (GARCH)" },
   { v: "regimes", l: "Regimes (HMM)" },
   { v: "seasonality", l: "Seasonality" },
@@ -31,11 +33,13 @@ export default function ReportView({
   report,
   source,
   earningsNote = "",
+  corporateNotes,
   hideTabs = [],
 }: {
   report: Report;
   source: string;
   earningsNote?: string;
+  corporateNotes?: CorporateNotes;
   hideTabs?: string[];
 }) {
   const [tab, setTab] = useState<Tab>("overview");
@@ -64,6 +68,7 @@ export default function ReportView({
       {tab === "performance" && <Performance report={report} />}
       {tab === "signals" && <Signals report={report} h={h} setH={setH} />}
       {tab === "earnings" && <EarningsTab report={report} note={earningsNote} onOpenSignals={() => { setH(20); setTab("signals"); }} />}
+      {tab === "corporate" && <CorporateTab report={report} notes={corporateNotes} onOpenSignals={() => { setH(60); setTab("signals"); }} />}
       {tab === "volatility" && <Volatility report={report} />}
       {tab === "regimes" && <Regimes report={report} />}
       {tab === "seasonality" && <Seasonality report={report} />}

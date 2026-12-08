@@ -6,6 +6,9 @@ import ReportView from "@/components/report";
 import SearchBox from "@/components/search";
 import { benchmarkFor, currencyOf } from "@/lib/markets";
 import type { EarningsData } from "@/lib/earnings";
+import type { CorporateEvents, CorporateInput } from "@/lib/corporate";
+import type { CorporateResponse } from "@/app/api/corporate/route";
+import type { CorporateNotes } from "@/components/corporate";
 import { Info } from "@/components/ui";
 
 interface History {
@@ -14,6 +17,7 @@ interface History {
   currency: string;
   source: string;
   bars: Bar[];
+  events?: CorporateEvents;
 }
 
 async function load(symbol: string): Promise<History> {
@@ -34,6 +38,16 @@ async function loadEarnings(symbol: string): Promise<EarningsResponse> {
   }
 }
 
+async function loadCorporate(symbol: string): Promise<CorporateResponse> {
+  try {
+    const res = await fetch(`/api/corporate?symbol=${encodeURIComponent(symbol)}`);
+    return (await res.json()) as CorporateResponse;
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    return { insiders: { available: false, reason }, membership: { available: false, reason } };
+  }
+}
+
 const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "KO", "SAP.DE", "SPY"];
 
 export default function Home() {
@@ -45,6 +59,7 @@ export default function Home() {
   const [benchInfo, setBenchInfo] = useState(benchmarkFor("SPY"));
   const [models, setModels] = useState<Models | null>(null);
   const [earningsNote, setEarningsNote] = useState("");
+  const [corporateNotes, setCorporateNotes] = useState<CorporateNotes>({ insiders: "", membership: "" });
   const [costBps, setCostBps] = useState(5);
   const [allowShort, setAllowShort] = useState(false);
 
@@ -58,10 +73,13 @@ export default function Home() {
     try {
       // US stocks are compared with SPY, euro-area listings (e.g. SAP.DE) with the EURO STOXX 50
       const bi = benchmarkFor(symbol);
-      const [s, b, e] = await Promise.all([
+      const [s, b, e, c] = await Promise.all([
         load(symbol),
         symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null),
         symbol.startsWith("^") ? Promise.resolve<EarningsResponse>({ available: false, reason: "Indices have no earnings." }) : loadEarnings(symbol),
+        symbol.startsWith("^")
+          ? Promise.resolve<CorporateResponse>({ insiders: { available: false, reason: "Indices have no insiders." }, membership: { available: false, reason: "Not a stock." } })
+          : loadCorporate(symbol),
       ]);
       if (s.bars.length < 800)
         throw new Error(
@@ -74,7 +92,13 @@ export default function Home() {
       // let the browser paint the "computing" state before the heavy work
       await new Promise((r) => setTimeout(r, 30));
       setEarningsNote(e.available ? "" : e.reason ?? "");
-      setModels(buildModels(s.bars, { earnings: e.available ? e.data ?? null : null }));
+      setCorporateNotes({ insiders: c.insiders.available ? "" : c.insiders.reason ?? "", membership: c.membership.available ? "" : c.membership.reason ?? "" });
+      const corporate: CorporateInput = {
+        events: c.events ?? s.events ?? null,
+        insiders: c.insiders.available ? c.insiders.data ?? null : null,
+        membership: c.membership.available ? c.membership.data ?? null : null,
+      };
+      setModels(buildModels(s.bars, { earnings: e.available ? e.data ?? null : null, corporate }));
       setStatus("done");
       const url = new URL(window.location.href);
       url.searchParams.set("t", symbol);
@@ -151,7 +175,7 @@ export default function Home() {
           {status === "loading" ? "Downloading price history…" : "Fitting GARCH, HMM, AR and ML models walk-forward. This takes a few seconds…"}
         </div>
       )}
-      {status === "done" && report && stock && <ReportView report={report} source={stock.source} earningsNote={earningsNote} />}
+      {status === "done" && report && stock && <ReportView report={report} source={stock.source} earningsNote={earningsNote} corporateNotes={corporateNotes} />}
       {status === "idle" && (
         <section className="card intro">
           <h3>What you get</h3>

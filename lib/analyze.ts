@@ -15,6 +15,7 @@ import {
   verdictFor,
 } from "./backtest";
 import { earningsSeries, type EarningsData, type EarningsSeries } from "./earnings";
+import { corporateSignals, type CorporateInput, type CorporateSeries } from "./corporate";
 import { GarchResult, analyzeGarch } from "./garch";
 import { buildFan, type FanResult } from "./forecast";
 import { HmmResult, analyzeHmm } from "./hmm";
@@ -106,6 +107,8 @@ export interface Models {
   fan: FanResult;
   /** Earnings / estimate data (EODHD) if available, and the aligned signal series built from it. */
   earnings: { data: EarningsData; series: EarningsSeries } | null;
+  /** Insider trades, dividends, splits and index membership, and the aligned series built from them. */
+  corporate?: { input: CorporateInput; series: CorporateSeries } | null;
 }
 
 /** Earnings signals need enough reported quarters to estimate anything. */
@@ -156,7 +159,10 @@ export interface Report {
 }
 
 /** Expensive, option-independent part: indicators and walk-forward model forecasts. */
-export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = null }: { maxBars?: number; earnings?: EarningsData | null } = {}): Models {
+export function buildModels(
+  barsAll: Bar[],
+  { maxBars = MAX_BARS, earnings = null, corporate = null }: { maxBars?: number; earnings?: EarningsData | null; corporate?: CorporateInput | null } = {},
+): Models {
   const bars = barsAll.slice(-maxBars);
   const dates = bars.map((b) => b.date);
   const prices = bars.map((b) => b.adjClose);
@@ -483,6 +489,10 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
       });
   }
 
+  // ---------- insiders, dividends & splits, index membership ----------
+  const corp = corporateSignals(dates, bars.map((b) => b.close), corporate);
+  signals.push(...corp.signals);
+
   const bands = { upper: [] as number[], lower: [] as number[], mid: sma(prices, 20) };
   const sd20 = prices.map((_, i) => (i >= 19 ? stdOf(prices.slice(i - 19, i + 1)) : NaN));
   bands.upper = bands.mid.map((m, i) => m + 2 * sd20[i]);
@@ -510,6 +520,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
     arOrder: ar.model?.p ?? 0,
     overlays: { sma50, sma200, bbUpper: bands.upper, bbLower: bands.lower, bbMid: bands.mid, rsi14 },
     earnings: earn,
+    corporate: corporate ? { input: corporate, series: corp.series } : null,
   };
   return { ...models, fan: buildFan(models as Models, HORIZONS) };
 }

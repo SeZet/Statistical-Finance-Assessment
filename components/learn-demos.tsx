@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { C } from "@/components/charts";
-import { multipleTests, portfolioVol, priceRange, randomWalks, recoveryGain } from "@/lib/learn-demos";
+import { multipleTests, portfolioVol, priceRange, randomWalks, recoveryGain, survivorshipDemo } from "@/lib/learn-demos";
 import type { DemoKind } from "@/lib/learn-content";
 
 const PALETTE = [C.s1, C.s2, C.s3, "#8e5cd9", "#d4a017", "#e05297"];
@@ -177,6 +177,41 @@ function Drawdown() {
   );
 }
 
+function Survivorship() {
+  const [seed, setSeed] = useState(3);
+  const [drop, setDrop] = useState(0.5);
+  const res = useMemo(() => survivorshipDemo(seed, 10, drop), [seed, drop]);
+  const data = res.allPath.map((v, i) => ({ m: i, all: v, surv: res.survivorPath[i] }));
+  const pc = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+  return (
+    <>
+      <div className="ln-demo-h">
+        <b>200 stocks, all with zero expected return, followed for 10 years</b>
+        <button className="btn" onClick={() => setSeed((s) => s + 1)}>
+          New market
+        </button>
+      </div>
+      <Slider label="Dropped from the index after falling below" value={drop} min={0.2} max={0.8} step={0.05} onChange={setDrop} fmt={(v) => `${Math.round(v * 100)}% of the start`} />
+      <ResponsiveContainer width="100%" height={240}>
+        <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="m" {...axis} ticks={[0, 24, 48, 72, 96, 120]} tickFormatter={(m: number) => `${m / 12}y`} />
+          <YAxis {...axis} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => v.toFixed(0)} />
+          <ReferenceLine y={100} stroke={C.axis} strokeDasharray="4 4" />
+          <Tooltip formatter={(v) => (typeof v === "number" ? v.toFixed(1) : String(v))} labelFormatter={(m) => `Month ${m}`} />
+          <Line dataKey="surv" name="Today's members only" stroke={C.s1} dot={false} strokeWidth={2} isAnimationActive={false} />
+          <Line dataKey="all" name="Every stock (point in time)" stroke={C.s3} dot={false} strokeWidth={2} isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
+      <p className="small muted">
+        <b style={{ color: C.s1 }}>Today&apos;s {res.survivors} members</b> averaged {pc(res.survivorCagr)} a year. <b style={{ color: C.s3 }}>All {res.total} stocks</b>, the
+        ones an investor could really have bought at the start, averaged {pc(res.allCagr)}. The difference is pure survivorship bias: nobody had any skill,
+        the losers were just removed from the list.
+      </p>
+    </>
+  );
+}
+
 export function Demo({ kind }: { kind: DemoKind }) {
   return (
     <div className="ln-demo">
@@ -186,6 +221,7 @@ export function Demo({ kind }: { kind: DemoKind }) {
       {kind === "multiple-testing" && <MultipleTesting />}
       {kind === "diversification" && <Diversification />}
       {kind === "drawdown" && <Drawdown />}
+      {kind === "survivorship" && <Survivorship />}
     </div>
   );
 }

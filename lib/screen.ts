@@ -3,6 +3,7 @@
 import { buildModels, type Bar } from "./analyze";
 import { currentQuarterTrend, nextReport, revision90, type EarningsData } from "./earnings";
 import type { FanSnapshot } from "./forecast";
+import type { CorporateInput } from "./corporate";
 
 export const SCREEN_HORIZONS = [20, 30, 60, 126];
 export const SCREEN_BARS = 252 * 12; // 12 years: enough warm-up for half-year walk-forward tests
@@ -81,8 +82,16 @@ export function screenPerf(bars: Bar[]): ScreenPerf {
   };
 }
 
-export function screenStock(symbol: string, name: string, source: string, bars: Bar[], currency = "USD", earnings: EarningsData | null = null): ScreenRow {
-  const m = buildModels(bars, { maxBars: SCREEN_BARS, earnings });
+export function screenStock(
+  symbol: string,
+  name: string,
+  source: string,
+  bars: Bar[],
+  currency = "USD",
+  earnings: EarningsData | null = null,
+  corporate: CorporateInput | null = null,
+): ScreenRow {
+  const m = buildModels(bars, { maxBars: SCREEN_BARS, earnings, corporate });
   const asOf = bars[bars.length - 1].date;
   const lastRep = earnings?.reports.filter((r) => r.actual !== null).at(-1) ?? null;
   const live = earnings ? currentQuarterTrend(earnings, asOf) : null;

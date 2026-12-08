@@ -1,7 +1,7 @@
 // Content of the beginner course on the Learn page (/learn).
 // Inline formatting in text: **bold** and [label](href). Guide links use /guide#<entry id>.
 
-export type DemoKind = "random-walks" | "price-range" | "multiple-testing" | "diversification" | "drawdown";
+export type DemoKind = "random-walks" | "price-range" | "multiple-testing" | "diversification" | "drawdown" | "survivorship";
 
 export type Block =
   | { t: "p"; text: string }
@@ -201,6 +201,40 @@ export const COURSE: Part[] = [
         ],
         deeper: ["walk-forward", "lookahead", "costs", "overfitting", "verdict", "buy-and-hold"],
       },
+      {
+        id: "survivorship",
+        title: "Survivorship bias: the stocks you don't see",
+        summary: "Why testing on today's index members makes the past look too good.",
+        minutes: 5,
+        blocks: [
+          { t: "p", text: "**Survivorship bias** means drawing conclusions only from the things that survived. In investing it happens whenever you test a strategy on the companies that are in an index **today** and run the test over the past 10 or 20 years." },
+          { t: "p", text: "Today's S&P 500 is a list of winners. Companies that shrank, went bankrupt or were taken over were dropped along the way and are missing from the list, while companies that grew strongly were added. A test that \"picks\" from today's list ten years ago is choosing from a list that already excludes the losers. No real investor could have done that." },
+          { t: "demo", kind: "survivorship" },
+          { t: "key", text: "If a test only uses stocks that are still around today, its past returns are too high. The fix is **point-in-time** data: on every past date, use only the stocks that were really in the index on that date." },
+          { t: "p", text: "The tool does this for the S&P 500 using the index's full membership history. The screener re-runs its \"Did this ranking work?\" check with the members at each date, including companies that later left, and shows how much today's list flatters the result." },
+          {
+            t: "list",
+            items: [
+              "It matters most for strategies that **pick stocks from a list**: screeners, rankings, \"buy the cheapest 10%\".",
+              "It also affects **value and fundamental signals**: the cheap-looking companies that later collapsed are exactly the ones missing from today's list.",
+              "It matters less for analysing **one stock you already hold**, because you are not choosing between stocks.",
+            ],
+          },
+          { t: "p", text: "Even point-in-time tests are not perfect. Companies that went bankrupt or were bought often have no price history left in free data sources, so a few of the worst cases are still missing. The tool counts them and tells you." },
+          {
+            t: "quiz",
+            q: "A strategy picked the 20 cheapest stocks from today's S&P 500 every month since 2014 and beat the index by 4% a year. Why should you be suspicious?",
+            options: [
+              "Because cheap stocks never do well",
+              "Because the test never saw the cheap stocks that later went bankrupt or left the index, so it skipped the worst picks",
+              "Because 4% is too small to matter",
+            ],
+            answer: 1,
+            explain: "Cheap stocks are often cheap for a reason. The ones that collapsed were removed from the index and are missing from today's list, so the test avoided them with hindsight.",
+          },
+        ],
+        deeper: ["survivorship", "point-in-time-members", "survivorship-check"],
+      },
     ],
   },
 
@@ -335,6 +369,39 @@ export const COURSE: Part[] = [
         deeper: ["earnings-data", "pead", "earnings-reaction", "estimate-revisions"],
       },
       {
+        id: "analyser-corporate",
+        title: "Insiders, dividends and index changes",
+        summary: "What company insiders, dividend decisions and index membership can tell you.",
+        minutes: 6,
+        blocks: [
+          { t: "p", text: "Some of the best-informed people about a company are its own managers and directors. In the US they must report every purchase or sale of their company's shares to the SEC within two business days (**Form 4**). The **Insiders & dividends** tab lists these trades and turns them into two signals." },
+          {
+            t: "list",
+            items: [
+              "**Insider buying**: how many different insiders bought shares on the open market in the last 3 months. Insiders sell for many reasons (taxes, a new house, planned sales), but they usually buy for one: they think the shares are cheap. When three or more buy at about the same time it is called **cluster buying**, historically the strongest form of the signal.",
+              "**Insider net trading**: insiders who bought minus insiders who sold in the last 6 months. Selling is much weaker evidence than buying, so expect this one to matter less.",
+            ],
+          },
+          { t: "p", text: "A **dividend** is cash a company pays to its shareholders. Boards dislike cutting dividends, so a **raise** signals confidence and a **cut** often signals trouble. The tool tracks the **dividend yield** (dividends of the last 12 months ÷ price) and the **dividend trend** (latest dividend compared with the one a year earlier: raised, held, cut, suspended or initiated)." },
+          { t: "p", text: "A **stock split** (for example 4-for-1) changes the number of shares but not the value of the company. Splits usually follow a strong rise, and some studies found prices kept drifting up afterwards. The tool also uses the split dates to check that the price history was adjusted correctly." },
+          { t: "p", text: "Finally, **index membership**: when a stock joins the S&P 500, index funds must buy it, and when it leaves they must sell. The signal looks at the months around such changes." },
+          { t: "key", text: "These are rare events for a single stock: a few insider clusters, a handful of dividend changes, one or two splits in 20 years. The backtests therefore rest on few independent cases, and \"No evidence\" is the usual verdict. They become more useful across many stocks, which is what the screener's combined forecast does." },
+          { t: "p", text: "Insider data comes from US filings, so European stocks have no insider signals. Dividends and splits come with the price data and cost nothing extra." },
+          {
+            t: "quiz",
+            q: "Three directors and the CFO of a company each bought shares in the same month. What does the tool call this, and how should you treat it?",
+            options: [
+              "Cluster buying: a historically stronger insider signal, but check its backtest for this stock before relying on it",
+              "Insider selling: a bearish sign",
+              "Nothing: insider trades are illegal",
+            ],
+            answer: 0,
+            explain: "Legal insider purchases by several people at once are cluster buying. It has a good track record in studies across many stocks, but for any one stock the evidence is thin, so look at the verdict.",
+          },
+        ],
+        deeper: ["insider-data", "insider-buying", "insider-net", "dividend-yield", "dividend-trend", "stock-splits", "index-membership-signal"],
+      },
+      {
         id: "screeners",
         title: "Screeners: indices and sectors",
         summary: "Find stocks with unusual setups, then check them one by one.",
@@ -344,6 +411,7 @@ export const COURSE: Part[] = [
           { t: "p", text: "The most useful columns are the **chance of a rise** compared with the stock's normal chance, the **tilt**, and the **signal skill**. A stock is marked **Favourable** only when the tilt points up, the combined signal has shown skill for that stock and horizon, and the chance of a rise is at least 55%." },
           { t: "p", text: "Expect most stocks to show **no skill**. That is normal: single-stock signals are weak, and the tool would rather say so than invent confidence. A handful of favourable setups out of 100 is also roughly what chance alone would produce, so treat the list as a shortlist for closer study, not as buy recommendations." },
           { t: "p", text: "The **Sectors** tab compares the 11 sectors (via their ETFs) against the S&P 500 and lets you screen the 100 largest stocks in each sector. Use it to see which parts of the market have been strong, volatile or trending." },
+          { t: "p", text: "For the S&P 500 the screener also runs a **survivorship bias check**. It screens the stocks that left the index in the last 12 years and re-runs \"Did this ranking work?\" with the stocks that were in the index at each date. The table next to it shows how much using today's list flatters the past. With the box \"Bias-free history\" ticked, the headline check uses the bias-free version." },
           { t: "key", text: "Screeners find candidates. The Analyser checks them. Always open a shortlisted stock and go through the Overview and Signals tabs before drawing any conclusion." },
           {
             t: "try",
@@ -358,7 +426,7 @@ export const COURSE: Part[] = [
             explain: "Some of the four can be luck, because many stocks were tested at once. The Analyser lets you check the evidence behind each one.",
           },
         ],
-        deeper: ["screener", "screener-columns", "favourable-setup", "sector-overview", "cross-sectional-check"],
+        deeper: ["screener", "screener-columns", "favourable-setup", "sector-overview", "cross-sectional-check", "survivorship-check"],
       },
       {
         id: "portfolio",

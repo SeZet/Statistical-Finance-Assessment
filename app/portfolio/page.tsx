@@ -403,7 +403,7 @@ export default function PortfolioPage() {
             Today&apos;s holdings applied to their price history since {fmtDate(port.start)} (constant weights, dividends included, values in
             USD). All signals, backtests and the forecast cone below treat the portfolio like a single stock.
           </p>
-          <ReportView report={report} source="Combined from the holdings' daily prices" hideTabs={["earnings"]} />
+          <ReportView report={report} source="Combined from the holdings' daily prices" hideTabs={["earnings", "corporate"]} />
         </>
       )}
     </main>
