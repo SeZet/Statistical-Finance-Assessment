@@ -318,3 +318,7 @@ a.btn { display: inline-block; border: 1px solid var(--accent); background: var(
 table.crypto-glance { min-width: 1000px; }
 table.crypto-glance td:first-child { white-space: nowrap; }
 table.crypto-glance td { vertical-align: middle; }
+.outlook p { margin: 0 0 10px; font-size: 14px; line-height: 1.55; }
+.outlook-verdict { padding: 10px 12px; background: var(--neutral-bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.outlook-cautions { margin: 0 0 10px; padding-left: 20px; font-size: 14px; color: var(--warn); }
+.outlook-cautions li { margin-bottom: 4px; }

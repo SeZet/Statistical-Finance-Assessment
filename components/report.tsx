@@ -13,6 +13,7 @@ import { FanCard } from "./fan";
 import EarningsTab from "./earnings";
 import CorporateTab, { type CorporateNotes } from "./corporate";
 import FundamentalsTab from "./fundamentals";
+import OutlookCard from "./outlook";
 
 type Tab = "overview" | "performance" | "signals" | "earnings" | "fundamentals" | "corporate" | "volatility" | "regimes" | "seasonality" | "ml";
 
@@ -68,7 +69,7 @@ export default function ReportView({
           </button>
         ))}
       </nav>
-      {tab === "overview" && <Overview report={report} onOpenSignals={(hh) => { setH(hh); setTab("signals"); }} />}
+      {tab === "overview" && <Overview report={report} hideTabs={hideTabs} notes={{ earnings: earningsNote, fundamentals: fundamentalsNote, insiders: corporateNotes?.insiders }} onOpenSignals={(hh) => { setH(hh); setTab("signals"); }} />}
       {tab === "performance" && <Performance report={report} />}
       {tab === "signals" && <Signals report={report} h={h} setH={setH} />}
       {tab === "earnings" && <EarningsTab report={report} note={earningsNote} onOpenSignals={() => { setH(report.models.calendar.horizons[1]); setTab("signals"); }} />}
@@ -84,7 +85,17 @@ export default function ReportView({
 
 /* ------------------------------------------------------------------ Overview */
 
-function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h: number) => void }) {
+function Overview({
+  report,
+  hideTabs,
+  notes,
+  onOpenSignals,
+}: {
+  report: Report;
+  hideTabs: string[];
+  notes: { earnings?: string; fundamentals?: string; insiders?: string };
+  onOpenSignals: (h: number) => void;
+}) {
   const { perf, models } = report;
   return (
     <>
@@ -93,6 +104,7 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
         uncertainty. A signal only counts as &ldquo;supported&rdquo; if its walk-forward backtest beat chance after costs and after
         correcting for the {report.nTests} tests run at once. Nothing here is investment advice. <Info anchor="honesty" label="Why this matters" />
       </div>
+      <OutlookCard report={report} hideTabs={hideTabs} notes={notes} />
       <FanCard fan={models.fan} dates={models.dates} prices={models.closes} />
       <div className="horizon-grid">
         {report.summaries.map((s) => {
