@@ -74,6 +74,22 @@ surprise (SUE, post-earnings drift), earnings-day reaction, and 90-day consensus
 every weekday to the `estimate-snapshots` branch (`data/estimates/YYYY/YYYY-MM-DD.csv.gz`) to build a
 point-in-time revision history; `vercel.json` stops that branch from triggering deployments.
 
+## Insiders, dividends, splits and index history
+
+- **Insider transactions** (EODHD Fundamentals plan, US only): `/api/corporate?symbol=` and the screener batches load SEC Form 4
+  open-market purchases and sales since 2005 (`insider-transactions`, 10 API calls per stock, cached 6 hours). Two walk-forward
+  signals (`lib/corporate.ts`): insider buying in the last 3 months (cluster buying = 3+ insiders) and insider net trading over 6
+  months. Filings count from the trading day after the filing date.
+- **Dividends and splits** come with the prices from Yahoo (`events=div,split`) or Tiingo (`divCash`, `splitFactor`); the
+  Fundamentals plan does not include EODHD's dividend/split API. Signals: dividend yield (quintiles of the stock's own history),
+  dividend trend (raised / held / cut or suspended / initiated) and splits in the past year. Split dates are also used to repair
+  histories the feed forgot to adjust (`repairSplits`).
+- **Historical index members** (`/api/universe/history?index=spx`, EODHD `GSPC.INDX` HistoricalTickerComponents, cached a day):
+  the S&P 500 screener's "Bias-free history" option screens the stocks that left the index in the last 12 years and re-runs the
+  cross-sectional check with point-in-time members, next to the biased version (`lib/survivorship.ts`). The analyser gets an
+  index membership signal. EODHD has no membership history for the EURO STOXX 50 on this plan.
+- The analyser's **Insiders & dividends** tab shows the trades, dividends by year, splits, membership and the signals' backtests.
+
 ## Fundamentals and life cycle phases (EODHD)
 
 With the same `EODHD_API_KEY` (Fundamentals plan), `/api/fundamentals?symbol=` and the screener batches load quarterly and

@@ -11,9 +11,10 @@ import { C, PriceChart, SeriesChart, SignedBars, pctFmt } from "./charts";
 import { Badge, Card, Info, Seg, Stat } from "./ui";
 import { FanCard } from "./fan";
 import EarningsTab from "./earnings";
+import CorporateTab, { type CorporateNotes } from "./corporate";
 import FundamentalsTab from "./fundamentals";
 
-type Tab = "overview" | "performance" | "signals" | "earnings" | "fundamentals" | "volatility" | "regimes" | "seasonality" | "ml";
+type Tab = "overview" | "performance" | "signals" | "earnings" | "fundamentals" | "corporate" | "volatility" | "regimes" | "seasonality" | "ml";
 
 const TABS: { v: Tab; l: string }[] = [
   { v: "overview", l: "Overview" },
@@ -21,6 +22,7 @@ const TABS: { v: Tab; l: string }[] = [
   { v: "signals", l: "Signals & backtests" },
   { v: "earnings", l: "Earnings & analysts" },
   { v: "fundamentals", l: "Fundamentals & life cycle" },
+  { v: "corporate", l: "Insiders & dividends" },
   { v: "volatility", l: "Volatility (GARCH)" },
   { v: "regimes", l: "Regimes (HMM)" },
   { v: "seasonality", l: "Seasonality" },
@@ -34,12 +36,14 @@ export default function ReportView({
   source,
   earningsNote = "",
   fundamentalsNote = "",
+  corporateNotes,
   hideTabs = [],
 }: {
   report: Report;
   source: string;
   earningsNote?: string;
   fundamentalsNote?: string;
+  corporateNotes?: CorporateNotes;
   hideTabs?: string[];
 }) {
   const [tab, setTab] = useState<Tab>("overview");
@@ -69,6 +73,7 @@ export default function ReportView({
       {tab === "signals" && <Signals report={report} h={h} setH={setH} />}
       {tab === "earnings" && <EarningsTab report={report} note={earningsNote} onOpenSignals={() => { setH(report.models.calendar.horizons[1]); setTab("signals"); }} />}
       {tab === "fundamentals" && <FundamentalsTab report={report} note={fundamentalsNote} onOpenSignals={() => { setH(report.models.calendar.horizons.at(-1)!); setTab("signals"); }} />}
+      {tab === "corporate" && <CorporateTab report={report} notes={corporateNotes} onOpenSignals={() => { setH(report.models.calendar.horizons[3] ?? report.models.calendar.horizons.at(-1)!); setTab("signals"); }} />}
       {tab === "volatility" && <Volatility report={report} />}
       {tab === "regimes" && <Regimes report={report} />}
       {tab === "seasonality" && <Seasonality report={report} />}

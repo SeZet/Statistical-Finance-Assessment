@@ -7,6 +7,9 @@ import SearchBox from "@/components/search";
 import { benchmarkFor, currencyOf } from "@/lib/markets";
 import { calendarFor, isCryptoSymbol } from "@/lib/calendar";
 import type { EarningsData } from "@/lib/earnings";
+import type { CorporateEvents, CorporateInput } from "@/lib/corporate";
+import type { CorporateResponse } from "@/app/api/corporate/route";
+import type { CorporateNotes } from "@/components/corporate";
 import type { FundamentalsData } from "@/lib/fundamentals";
 import { Info } from "@/components/ui";
 
@@ -16,6 +19,7 @@ interface History {
   currency: string;
   source: string;
   bars: Bar[];
+  events?: CorporateEvents;
 }
 
 async function load(symbol: string): Promise<History> {
@@ -33,6 +37,16 @@ async function loadEarnings(symbol: string): Promise<EarningsResponse> {
     return (await res.json()) as EarningsResponse;
   } catch (e) {
     return { available: false, reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+async function loadCorporate(symbol: string): Promise<CorporateResponse> {
+  try {
+    const res = await fetch(`/api/corporate?symbol=${encodeURIComponent(symbol)}`);
+    return (await res.json()) as CorporateResponse;
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    return { insiders: { available: false, reason }, membership: { available: false, reason } };
   }
 }
 
@@ -58,6 +72,7 @@ export default function Home() {
   const [benchInfo, setBenchInfo] = useState(benchmarkFor("SPY"));
   const [models, setModels] = useState<Models | null>(null);
   const [earningsNote, setEarningsNote] = useState("");
+  const [corporateNotes, setCorporateNotes] = useState<CorporateNotes>({ insiders: "", membership: "" });
   const [fundamentalsNote, setFundamentalsNote] = useState("");
   const [costBps, setCostBps] = useState(5);
   const [allowShort, setAllowShort] = useState(false);
@@ -72,7 +87,7 @@ export default function Home() {
     try {
       // US stocks are compared with SPY, euro-area listings (e.g. SAP.DE) with the EURO STOXX 50
       const bi = benchmarkFor(symbol);
-      const [s, b, e, f] = await Promise.all([
+      const [s, b, e, f, c] = await Promise.all([
         load(symbol),
         symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null),
         symbol.startsWith("^")
@@ -85,6 +100,9 @@ export default function Home() {
           : isCryptoSymbol(symbol)
             ? Promise.resolve<FundamentalsResponse>({ available: false, reason: "Cryptocurrencies have no financial statements." })
             : loadFundamentals(symbol),
+        symbol.startsWith("^") || isCryptoSymbol(symbol)
+          ? Promise.resolve<CorporateResponse>({ insiders: { available: false, reason: "Only company shares have insiders." }, membership: { available: false, reason: "Not a stock." } })
+          : loadCorporate(symbol),
       ]);
       if (s.bars.length < 800)
         throw new Error(
@@ -97,12 +115,19 @@ export default function Home() {
       // let the browser paint the "computing" state before the heavy work
       await new Promise((r) => setTimeout(r, 30));
       setEarningsNote(e.available ? "" : e.reason ?? "");
+      setCorporateNotes({ insiders: c.insiders.available ? "" : c.insiders.reason ?? "", membership: c.membership.available ? "" : c.membership.reason ?? "" });
+      const corporate: CorporateInput = {
+        events: c.events ?? s.events ?? null,
+        insiders: c.insiders.available ? c.insiders.data ?? null : null,
+        membership: c.membership.available ? c.membership.data ?? null : null,
+      };
       setFundamentalsNote(f.available ? "" : f.reason ?? "");
       setModels(
         buildModels(s.bars, {
           calendar: calendarFor(symbol),
           earnings: e.available ? e.data ?? null : null,
           fundamentals: f.available ? f.data ?? null : null,
+          corporate,
           currency: s.currency || currencyOf(symbol),
         }),
       );
@@ -188,7 +213,8 @@ export default function Home() {
           source={stock.source}
           earningsNote={earningsNote}
           fundamentalsNote={fundamentalsNote}
-          hideTabs={report.models.calendar.id === "crypto" ? ["earnings", "fundamentals"] : []}
+          corporateNotes={corporateNotes}
+          hideTabs={report.models.calendar.id === "crypto" ? ["earnings", "fundamentals", "corporate"] : []}
         />
       )}
       {status === "idle" && (

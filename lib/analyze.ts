@@ -15,6 +15,7 @@ import {
   verdictFor,
 } from "./backtest";
 import { earningsSeries, type EarningsData, type EarningsSeries } from "./earnings";
+import { corporateSignals, type CorporateInput, type CorporateSeries } from "./corporate";
 import { PHASES, fundamentalSeries, type FundamentalSeries, type FundamentalsData } from "./fundamentals";
 import { GarchResult, analyzeGarch } from "./garch";
 import { buildFan, type FanResult } from "./forecast";
@@ -107,6 +108,8 @@ export interface Models {
   earnings: { data: EarningsData; series: EarningsSeries } | null;
   /** Financial statements (EODHD) if available, with the walk-forward scores and life cycle phases. */
   fundamentals: { data: FundamentalsData; series: FundamentalSeries; signalsUsed: boolean } | null;
+  /** Insider trades, dividends, splits and index membership, and the aligned series built from them. */
+  corporate?: { input: CorporateInput; series: CorporateSeries } | null;
 }
 
 /** Fundamental signals are only tested when statements are known within the first year of the window. */
@@ -167,8 +170,9 @@ export function buildModels(
     maxBars,
     earnings = null,
     fundamentals = null,
+    corporate = null,
     currency = "USD",
-  }: { calendar?: MarketCalendar; maxBars?: number; earnings?: EarningsData | null; fundamentals?: FundamentalsData | null; currency?: string } = {},
+  }: { calendar?: MarketCalendar; maxBars?: number; earnings?: EarningsData | null; fundamentals?: FundamentalsData | null; corporate?: CorporateInput | null; currency?: string } = {},
 ): Models {
   const cal = calendar;
   const HORIZONS = cal.horizons;
@@ -545,6 +549,10 @@ export function buildModels(
     }
   }
 
+  // ---------- insiders, dividends & splits, index membership ----------
+  const corp = corporateSignals(dates, bars.map((b) => b.close), corporate);
+  signals.push(...corp.signals);
+
   const bands = { upper: [] as number[], lower: [] as number[], mid: sma(prices, 20) };
   const sd20 = prices.map((_, i) => (i >= 19 ? stdOf(prices.slice(i - 19, i + 1)) : NaN));
   bands.upper = bands.mid.map((m, i) => m + 2 * sd20[i]);
@@ -574,6 +582,7 @@ export function buildModels(
     overlays: { sma50, sma200, bbUpper: bands.upper, bbLower: bands.lower, bbMid: bands.mid, rsi14 },
     earnings: earn,
     fundamentals: fund,
+    corporate: corporate ? { input: corporate, series: corp.series } : null,
   };
   return { ...models, fan: buildFan(models as Models, HORIZONS) };
 }

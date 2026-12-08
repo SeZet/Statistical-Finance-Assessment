@@ -4,6 +4,7 @@ import { STOCK_CALENDAR, calendarFor, scaleDays, type MarketCalendar } from "./c
 import { buildModels, type Bar } from "./analyze";
 import { currentQuarterTrend, nextReport, revision90, type EarningsData } from "./earnings";
 import type { FanSnapshot } from "./forecast";
+import type { CorporateInput } from "./corporate";
 import { PHASE_IDS, type FundamentalsData } from "./fundamentals";
 
 export const SCREEN_HORIZONS = [20, 30, 60, 126];
@@ -113,11 +114,12 @@ export function screenStock(
   currency = "USD",
   earnings: EarningsData | null = null,
   fundamentals: FundamentalsData | null = null,
+  corporate: CorporateInput | null = null,
 ): ScreenRow {
   // crypto runs on calendar days; its horizons are reported under the matching stock horizon keys
   // (28 days → the "4 weeks" column keyed 20, and so on) so tables line up by calendar time
   const cal = calendarFor(symbol);
-  const m = buildModels(bars, { calendar: cal, maxBars: (SCREEN_BARS / STOCK_CALENDAR.year) * cal.year, earnings, fundamentals, currency });
+  const m = buildModels(bars, { calendar: cal, maxBars: (SCREEN_BARS / STOCK_CALENDAR.year) * cal.year, earnings, fundamentals, corporate, currency });
   const key = (h: number) => STOCK_CALENDAR.horizons[cal.horizons.indexOf(h)];
   const asOf = bars[bars.length - 1].date;
   const lastRep = earnings?.reports.filter((r) => r.actual !== null).at(-1) ?? null;

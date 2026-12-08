@@ -14,6 +14,8 @@ import { Badge, Card, Info, Seg } from "@/components/ui";
 import SectorOverview from "@/components/sectors";
 import FundamentalsScreen from "@/components/fundamentals-screen";
 import { favourable, hasSkill, tint, type IndexState } from "@/components/screen-util";
+import { SurvivorshipCard, usableFormer, useSurvivorship } from "@/components/survivorship";
+import { compareSurvivorship, intervalsBySymbol } from "@/lib/survivorship";
 
 type SortKey = "pUp" | "riskAdj" | "tiltZ" | "expectedRet" | "downside" | "symbol";
 
@@ -40,6 +42,7 @@ export default function Screener() {
   const [desc, setDesc] = useState(true);
   const [onlySkill, setOnlySkill] = useState(false);
   const [query, setQuery] = useState("");
+  const [biasFree, setBiasFree] = useState(true);
   const [view, setView] = useState<"forecast" | "fund">("forecast");
   const started = useRef<Set<string>>(new Set());
   const def = universeInfo(index);
@@ -174,10 +177,15 @@ export default function Screener() {
     return list;
   }, [all, h, sort, desc, onlySkill, query]);
 
-  const check = useMemo(
-    () => (running || all.length < 20 ? null : crossSectionCheck(all, h, sort === "tiltZ" ? "tilt" : "score")),
-    [all, h, sort, running],
-  );
+  const metric = sort === "tiltZ" ? "tilt" : "score";
+  // Survivorship bias: with historical members (S&P 500), the check counts each stock only while it was in the index
+  const pit = useSurvivorship(index, all, !running && all.length >= 20, biasFree && (index === "spx" || index === "sx5e"));
+  const pitOk = biasFree && pit.status === "done" && pit.history;
+  const check = useMemo(() => {
+    if (running || all.length < 20) return null;
+    if (pitOk) return compareSurvivorship(all, usableFormer(pit).ok, intervalsBySymbol(pit.history!.rows), h, metric).pointInTime.check;
+    return crossSectionCheck(all, h, metric);
+  }, [all, h, metric, running, pitOk, pit]);
   const nFav = table.filter((x) => favourable(x.hz)).length;
   const nSkill = all.filter((r) => {
     const hz = r.horizons.find((x) => x.horizon === h);
@@ -303,6 +311,12 @@ export default function Screener() {
           <input type="checkbox" checked={onlySkill} onChange={(e) => setOnlySkill(e.target.checked)} /> Only stocks where the combined signal showed skill{" "}
           <Info anchor="fan-skill" />
         </label>
+        {(index === "spx" || index === "sx5e") && (
+          <label className="chk">
+            <input type="checkbox" checked={biasFree} onChange={(e) => setBiasFree(e.target.checked)} /> Bias-free history (members at the time){" "}
+            <Info anchor="survivorship-check" />
+          </label>
+        )}
         <input className="filter" placeholder="Filter ticker or name" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
@@ -332,7 +346,9 @@ export default function Screener() {
           <div className="stat-h">about {Math.round(all.length * 0.025)} would pass by luck alone</div>
         </div>
         <div className="stat">
-          <div className="stat-l">Did this ranking work in the past? <Info anchor="cross-sectional-check" /></div>
+          <div className="stat-l">
+            Did this ranking work in the past?{pitOk ? " (bias-free)" : ""} <Info anchor="cross-sectional-check" />
+          </div>
           {check ? (
             <>
               <div className="stat-v">
@@ -348,6 +364,8 @@ export default function Screener() {
           )}
         </div>
       </div>
+
+      {biasFree && <SurvivorshipCard state={pit} current={all} h={h} metric={metric} indexName={def.name} />}
 
       <Card title={`Ranking for the next ${HORIZON_LABELS[h]}`} anchor="screener-columns" sub={`${def.name} · ${table.length} stocks`}>
         <div className="scroll">

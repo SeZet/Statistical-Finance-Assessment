@@ -171,7 +171,7 @@ export const GUIDE: GuideSection[] = [
           "The View switch at the top of an index or sector tab changes between the statistical forecast and the Fundamentals & life cycle view, which ranks the same stocks against their sector peers on value, quality, financial health and growth and tests both the plain and the life-cycle-aware composite.",
         ],
         pitfalls: [
-          "Survivorship bias: the screen uses today's constituents for the whole history. Stocks that fell out of the index (often after doing badly) are missing, which flatters the historical numbers, including the cross-sectional check.",
+          "Survivorship bias: the ranking itself uses today's constituents, which is correct for today's decision. But the historical numbers, including the cross-sectional check, are flattered when only today's members are tested. For the S&P 500 the screener corrects this with the members at each date (see 'Survivorship bias check'); for the other lists it cannot.",
         ],
       },
       {
@@ -270,7 +270,7 @@ export const GUIDE: GuideSection[] = [
         ],
         pitfalls: [
           "The smaller stocks in a 100-stock sector list can be mid caps with higher trading costs and shorter histories.",
-          "Survivorship bias applies as for the indices: the list is today's largest stocks.",
+          "Survivorship bias applies as for the indices: the list is today's largest stocks, and there is no membership history to correct it.",
         ],
       },
       {
@@ -327,7 +327,26 @@ export const GUIDE: GuideSection[] = [
           "Rankings by chance of a rise largely reward past winners, which is a momentum bet. Momentum has historically worked across stocks over 3–12 months but suffers sharp crashes when markets turn.",
         ],
         pitfalls: [
-          "Survivorship bias (see above) and the short history of some stocks make the check optimistic. It covers only stocks that are in the index today.",
+          "With 'Bias-free history' ticked (S&P 500), the check counts each stock only while it was in the index and includes former members, so it is no longer limited to today's survivors. For the other lists it covers only stocks that are in the index today and is optimistic. The short history of some stocks adds to that.",
+        ],
+      },
+      {
+        id: "survivorship-check",
+        title: "Survivorship bias check (S&P 500)",
+        tagline: "The cross-sectional check re-run with the stocks that were in the index at each date, next to the biased version.",
+        formula: "Point-in-time: at each past month-end, include a stock only if it was an index member on that date\nSurvivor premium = average return of today's members − average return of the members at the time",
+        what: [
+          "With 'Bias-free history (members at the time)' ticked, the screener loads the S&P 500's membership history, screens every stock that left the index in the last 12 years (with the same models as today's members), and then re-runs the cross-sectional check counting each stock only on the month-ends when it was in the index. Today's members are also dropped before the date they joined.",
+          "The table compares both versions: the number of stocks per month, the equal-weight average return per horizon, the top-minus-bottom spread, the rank IC and the verdict. The survivor premium is how much higher the average stock's return looks when only today's members are used, which is the size of the bias.",
+          "When ticked, the headline 'Did this ranking work?' box uses the bias-free version. Former members are screened once per visit and cached like any other batch; the first run of the day takes a few extra minutes.",
+        ],
+        read: [
+          "A positive survivor premium of a few percent a year is typical: today's list leaves out the stocks that did badly enough to be removed.",
+          "If the ranking's evidence disappears in the bias-free column, the apparent skill came from knowing which stocks would survive.",
+        ],
+        pitfalls: [
+          "Former members without price data (mostly bankruptcies and old takeovers) are still missing, so the bias-free numbers still lean slightly optimistic. The coverage line says how many.",
+          "Only available for the S&P 500, where the data provider has membership history.",
         ],
       },
     ],
@@ -431,9 +450,28 @@ export const GUIDE: GuideSection[] = [
       {
         id: "survivorship",
         title: "Survivorship bias",
-        tagline: "You can only analyse stocks that still exist.",
+        tagline: "Testing only on the companies that are still around today makes the past look too good.",
         what: [
-          "Companies that went bankrupt or were delisted are not available by ticker. If you only ever analyse today's winners, historical returns look better than what an investor choosing at the time would have earned. This mainly affects long-run performance numbers and any conclusion like \"momentum stocks keep rising\".",
+          "Survivorship bias means drawing conclusions only from the survivors. Today's S&P 500 and EURO STOXX 50 are lists of winners: companies that shrank, went bankrupt or were taken over were dropped along the way, and fast risers were added. A backtest that uses today's members for the whole history picks from a list that already excludes the losers, which no investor could have done at the time.",
+          "It matters most where a strategy chooses between stocks: the screeners' rankings, the cross-sectional check, and value or fundamental signals (cheap-looking companies that later collapsed are exactly the ones missing). For a single stock you already hold it matters much less, because you are not choosing between stocks.",
+          "The fix is point-in-time data: on every past date, use only the stocks that were in the index on that date. The S&P 500 screener does this (see 'Point-in-time index members' and 'Survivorship bias check').",
+        ],
+        pitfalls: [
+          "Companies that went bankrupt or were bought often have no price history left in free data sources, so even point-in-time tests miss some of the worst cases.",
+          "Long-run performance numbers of any single stock you look up are survivors by construction: you would not be looking at a company that no longer exists.",
+        ],
+      },
+      {
+        id: "point-in-time-members",
+        title: "Point-in-time index members",
+        tagline: "Who was in the index on each past date, from EODHD's membership history.",
+        what: [
+          "EODHD's Fundamentals plan includes the full membership history of the S&P 500 since 2000: every company that has been in the index, with the dates it joined and left, and whether it has since been delisted. The app loads it once a day (10 API calls) and uses it in three places: the screener's survivorship bias check, the analyser's index membership signal, and the membership line on the Insiders & dividends tab.",
+          "Former members are matched to price tickers by their symbol. Symbols that now belong to a different company (for example after a takeover the ticker is reused) are detected by comparing company names and left out.",
+        ],
+        pitfalls: [
+          "EODHD only provides membership history for the S&P 500 on this plan. For the EURO STOXX 50, Nasdaq 100 and Russell 2000 lists the app can only use today's members, so their checks remain biased.",
+          "Former members' prices come from Yahoo Finance (Stooq, Tiingo as fallbacks), which usually has no data for companies that went bankrupt or were taken over long ago. Those stocks stay missing; the check counts and lists them.",
         ],
       },
     ],
@@ -995,6 +1033,123 @@ export const GUIDE: GuideSection[] = [
           "They are bucket signals like RSI or momentum: walk-forward, refitted every 21 days, with costs, Benjamini–Hochberg q-values (now over 75 tests) and the same verdicts. They also enter the signal fusion behind the forecast cone and the screeners, where the ridge regression gives them weight only if they added predictive value for that stock in the past.",
         ],
         pitfalls: ["The tests need at least 8 reported quarters, and 20 years of data gives only about 80 reports, so confidence intervals are wide."],
+      },
+    ],
+  },
+
+  /* ------------------------------------------------------------------ insiders, dividends, index membership */
+  {
+    id: "corporate-section",
+    title: "Insiders, dividends & index membership",
+    intro:
+      "Signals from what company insiders do with their own shares, from dividend and split decisions, and from joining or leaving the S&P 500. They are backtested exactly like the price-based signals and feed the combined forecast. You find them on the analyser's Insiders & dividends tab.",
+    entries: [
+      {
+        id: "insider-data",
+        title: "Insider transactions (SEC Form 4)",
+        tagline: "Purchases and sales of a company's shares by its own officers, directors and large shareholders.",
+        what: [
+          "US law requires company insiders (officers, directors and owners of more than 10%) to report every trade in their company's shares to the SEC within two business days, on Form 4. The app loads these filings from EODHD (part of the Fundamentals plan) since 2005 and keeps only open-market purchases (code P) and sales (code S). Share grants, option exercises and gifts are not investment decisions and are left out.",
+          "Point in time: a trade counts from the first trading day after its filing date, not from the trade date. Insiders may file up to two days late, and the public only learns about the trade from the filing.",
+          "Each stock costs 10 EODHD API calls per request, cached for 6 hours. A full S&P 500 screen therefore uses about 5,000 calls and all 11 sector screens about 11,000, well inside the plan's 100,000 calls a day.",
+        ],
+        pitfalls: [
+          "Only US-listed companies file Form 4, so European stocks have no insider signals.",
+          "The data provider returns at most 1,000 filings per stock. For the few companies with more, the oldest filings are missing and the insider signals start later; the tab says so.",
+          "The app assumes the provider's filings are complete from 2005. If older years are thinner, the signal sees 'no insider activity' there, which makes it weaker but never uses future information.",
+        ],
+      },
+      {
+        id: "insider-buying",
+        title: "Insider buying and cluster buying",
+        tagline: "How many different insiders bought shares on the open market in the last 3 months.",
+        formula: "Value = number of distinct insiders with open-market purchases filed in the last 91 days\nBuckets: none · 1 · 2 · 3 or more (cluster buying)",
+        what: [
+          "Insiders sell for many reasons (diversification, taxes, planned sales), but they usually buy for one: they think the shares are undervalued. Studies since the 1970s (Jaffe 1974, Seyhun 1986, Lakonishok & Lee 2001) found that stocks with insider purchases did better than average over the following 6 to 12 months, especially smaller companies.",
+          "Several insiders buying at about the same time (cluster buying) is a stronger signal than one person buying, because it is less likely to be a personal decision. Purchases by the CEO or CFO are listed separately on the tab.",
+        ],
+        read: ["Most large companies have no insider purchases most of the time, so 'No insider purchases' is the usual bucket. Look at the backtest's verdict and the number of days in each bucket before trusting a reading."],
+        pitfalls: ["A cluster can be a show of confidence after bad news (insiders 'buying the dip' to calm the market). It is a hint, not a guarantee."],
+      },
+      {
+        id: "insider-net",
+        title: "Insider net trading",
+        tagline: "Insiders who bought minus insiders who sold over the last 6 months.",
+        formula: "Value = distinct buyers − distinct sellers, filings of the last 182 days\nBuckets: broad selling (≤ −3) · some net selling · balanced or none · net buying",
+        what: [
+          "A broader view of insider sentiment that also counts sales. Many executives sell regularly under pre-arranged trading plans (Rule 10b5-1), so selling carries much less information than buying. The signal mainly distinguishes broad selling by many insiders from quiet periods.",
+        ],
+        pitfalls: ["Large grants of shares make routine selling more common at some companies than others; compare a stock with its own history (which the backtest does), not with other stocks."],
+      },
+      {
+        id: "dividend-yield",
+        title: "Dividend yield",
+        tagline: "Dividends paid over the last 12 months divided by today's price.",
+        formula: "Yield = sum of dividends with ex-date in the last 365 days ÷ close\nBuckets: quintiles of the stock's own past yields",
+        what: [
+          "For a regular payer, the yield rises when the price falls and falls when the price rises, so it measures how cheap the stock is compared with its own history. The backtest splits the stock's past yields into five equal groups and checks, walk-forward, whether high-yield periods were followed by better returns.",
+          "Dividends come from the price feed (Yahoo Finance, or Tiingo as a fallback), at no extra API cost. Amounts are per share, adjusted for later splits, in the same units as the price.",
+        ],
+        pitfalls: [
+          "A very high yield often means the market expects a cut. Check the dividend trend next to it.",
+          "Special one-off dividends inflate the yield for a year.",
+          "Only tested for stocks that paid dividends almost all the time; for occasional payers the dividend trend signal is used instead.",
+        ],
+      },
+      {
+        id: "dividend-trend",
+        title: "Dividend trend (raises, cuts, suspensions)",
+        tagline: "Compares the latest dividend with the one paid about a year earlier.",
+        formula: "Latest dividend ÷ the dividend about 365 days earlier (±60 days):\n< 0.95 cut · 0.95–1.02 held · > 1.02 raised\nNo dividend for 400+ days after paying: suspended (counted with cuts) · first payment after 400+ days without: initiated or resumed",
+        what: [
+          "Boards avoid cutting dividends, so a dividend change carries information about how management sees future earnings. Research found that prices tend to drift in the direction of dividend changes for months after the announcement (Michaely, Thaler & Womack 1995), with cuts and omissions the strongest.",
+          "Comparing with the payment a year earlier, rather than the previous one, handles companies that pay a smaller interim and a larger final dividend (common in Europe).",
+          "Each state counts from the ex-dividend date. Dividends are announced weeks earlier, so the information was public by then.",
+        ],
+        pitfalls: [
+          "A special dividend can look like a raise and the next normal one like a cut.",
+          "Most stocks change their dividend once a year at most, so there are few independent cases per stock.",
+        ],
+      },
+      {
+        id: "stock-splits",
+        title: "Stock splits",
+        tagline: "Whether the stock split (or reverse-split) its shares in the past year.",
+        what: [
+          "A split changes the number of shares, not the value of the company. Companies usually split after a strong rise, and some studies found a further drift up in the year after a split (Ikenberry, Rankine & Stice 1996), although later work found the effect much weaker. A reverse split (fewer, pricier shares) usually happens after a collapse in the share price, often to avoid delisting.",
+          "The signal is on for 365 days after the split's effective date and is only tested for stocks that split in the analysed period.",
+        ],
+        pitfalls: ["Most stocks split at most once or twice in 20 years, so this test rests on very few events. Expect 'No evidence'."],
+      },
+      {
+        id: "split-repair",
+        title: "Split check of the price history",
+        tagline: "Using the split dates to catch prices the data source forgot to adjust.",
+        what: [
+          "Adjusted prices should show no jump on a split date. Free data sources sometimes miss a recent split, so a 4-for-1 split appears as a 75% crash that would distort every statistic. For every known split the app checks the price change on the effective date: if it matches the split ratio almost exactly, all earlier prices are divided by the ratio. Repaired splits are marked on the Insiders & dividends tab.",
+        ],
+        pitfalls: ["Only splits the data source reports can be checked. A missing split with no split record still shows up as an extreme day in Past performance."],
+      },
+      {
+        id: "index-membership-signal",
+        title: "Index membership signal",
+        tagline: "The months after a stock joins or leaves the S&P 500.",
+        formula: "Categories: not in the index · added in the last 6 months · member · removed in the last 6 months",
+        what: [
+          "When a stock joins the S&P 500, index funds must buy it, and when it leaves they must sell. Prices used to jump on the announcement and partly reverse in the following months (the 'index effect'). The signal compares returns in the six months after an addition or removal with other periods.",
+          "Dates are the effective dates from EODHD's membership history. Changes are announced about a week earlier, so the information was public by then.",
+        ],
+        pitfalls: ["A stock joins or leaves the index once or twice at most, so this is a test of one or two events. It is only added when the stock changed membership during the analysed period."],
+      },
+      {
+        id: "corporate-signals",
+        title: "These signals in the analysis",
+        tagline: "How the insider, dividend, split and index signals are tested and combined.",
+        what: [
+          "They are bucket signals like RSI or momentum: walk-forward, refitted every 21 days, after costs, with Benjamini–Hochberg q-values across all tests and the same verdicts. They also enter the signal fusion behind the forecast cone and the screeners, where they get weight only if they added predictive value for that stock in the past.",
+          "A signal is only added when it changes during the analysed period (for example, a stock that never paid a dividend gets no dividend signals), so the number of tests differs from stock to stock.",
+        ],
+        pitfalls: ["All of these are rare events for one stock. Their published track records come from studies across thousands of stocks; a single stock's backtest can only confirm or question that weakly."],
       },
     ],
   },

@@ -3,6 +3,7 @@
 // Fallbacks: Stooq CSV (free, no key) and Tiingo (free key, optional: set TIINGO_API_KEY).
 import type { Bar } from "./analyze";
 import { currencyOf, isNonUs } from "./markets";
+import { parseTiingoEvents, parseYahooEvents, repairSplits, type CorporateEvents } from "./corporate";
 import { isCryptoSymbol } from "./calendar";
 
 export interface History {
@@ -11,6 +12,14 @@ export interface History {
   currency: string;
   source: string;
   bars: Bar[];
+  /** Dividends and splits from the same feed (Yahoo, Tiingo); absent for Stooq. */
+  events?: CorporateEvents;
+}
+
+/** Attach the feed's dividends and splits, repairing any split the feed forgot to adjust for. */
+function withEvents(h: History, events: CorporateEvents): History {
+  const { bars, repaired } = repairSplits(h.bars, events.splits);
+  return { ...h, bars, events: repaired.length ? { ...events, repaired } : events };
 }
 
 const UA =
@@ -35,6 +44,7 @@ interface YahooChart {
         quote: { open: (number | null)[]; high: (number | null)[]; low: (number | null)[]; close: (number | null)[]; volume: (number | null)[] }[];
         adjclose?: { adjclose: (number | null)[] }[];
       };
+      events?: Parameters<typeof parseYahooEvents>[0];
     }[];
     error?: { description?: string } | null;
   };
@@ -68,13 +78,15 @@ export async function fetchYahoo(symbol: string): Promise<History> {
         adjClose: adj[i] ?? NaN,
         volume: q.volume[i] ?? 0,
       }));
-      return {
+      const cleaned = clean(bars);
+      const h: History = {
         symbol: r.meta.symbol,
         name: r.meta.longName || r.meta.shortName || r.meta.symbol,
         currency: r.meta.currency || "USD",
         source: "Yahoo Finance",
-        bars: clean(bars),
+        bars: cleaned,
       };
+      return cleaned.length ? withEvents(h, parseYahooEvents(r.events, r.meta.gmtoffset ?? -18000, cleaned[0].date)) : h;
     } catch (e) {
       lastErr = e;
       if (e instanceof Error && e.message.startsWith("Unknown ticker")) throw e;
@@ -121,6 +133,8 @@ export async function fetchTiingo(symbol: string, key: string): Promise<History>
     open: number;
     high: number;
     low: number;
+    divCash?: number;
+    splitFactor?: number;
   }[];
   if (!Array.isArray(rows)) throw new Error("Tiingo returned an unexpected response");
   let name = symbol.toUpperCase();
@@ -138,7 +152,10 @@ export async function fetchTiingo(symbol: string, key: string): Promise<History>
     adjClose: r.adjClose,
     volume: r.volume,
   }));
-  return { symbol: symbol.toUpperCase(), name, currency: "USD", source: "Tiingo", bars: clean(bars) };
+  const cleaned = clean(bars);
+  const h: History = { symbol: symbol.toUpperCase(), name, currency: "USD", source: "Tiingo", bars: cleaned };
+  // Tiingo's close is unadjusted and divCash is the cash paid, so dividend yields use the same units.
+  return cleaned.length ? { ...h, events: parseTiingoEvents(rows, cleaned[0].date) } : h;
 }
 
 /** Crypto daily prices from Tiingo (e.g. BTC-USD → btcusd). Needs the same free TIINGO_API_KEY. */

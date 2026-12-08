@@ -58,3 +58,43 @@ export function priceRange(price: number, annualVol: number, days: number, z: nu
 
 /** Gain needed to get back to the start after a loss: −50% needs +100%. */
 export const recoveryGain = (loss: number) => (loss >= 1 ? Infinity : loss / (1 - loss));
+
+export interface SurvivorshipDemo {
+  /** average path (start = 100) of every stock, and of the stocks still "in the index" at the end */
+  allPath: number[];
+  survivorPath: number[];
+  /** annualised average return of all stocks and of the survivors */
+  allCagr: number;
+  survivorCagr: number;
+  survivors: number;
+  total: number;
+}
+
+/**
+ * n stocks with the same zero expected return and 35% volatility, followed for `years` years. A stock is
+ * dropped from the "index" as soon as it falls below `dropBelow` of its start (like a company that shrinks
+ * out of the S&P 500). A backtest on today's members only sees the survivors.
+ */
+export function survivorshipDemo(seed: number, years = 10, dropBelow = 0.5, n = 200, annualVol = 0.35): SurvivorshipDemo {
+  const r = rng(seed);
+  const steps = years * 12;
+  const d = annualVol / Math.sqrt(12);
+  const paths: number[][] = [];
+  const alive: boolean[] = [];
+  for (let k = 0; k < n; k++) {
+    const p = [100];
+    let ok = true;
+    for (let i = 1; i <= steps; i++) {
+      p.push(p[i - 1] * Math.exp(d * r.normal() - (d * d) / 2));
+      if (p[i] < 100 * dropBelow) ok = false;
+    }
+    paths.push(p);
+    alive.push(ok);
+  }
+  const avg = (ps: number[][]) => Array.from({ length: steps + 1 }, (_, i) => ps.reduce((s, p) => s + p[i], 0) / Math.max(1, ps.length));
+  const allPath = avg(paths);
+  const surv = paths.filter((_, k) => alive[k]);
+  const survivorPath = avg(surv);
+  const cagr = (p: number[]) => (p[p.length - 1] / 100) ** (1 / years) - 1;
+  return { allPath, survivorPath, allCagr: cagr(allPath), survivorCagr: cagr(survivorPath), survivors: surv.length, total: n };
+}
