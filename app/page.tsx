@@ -6,6 +6,7 @@ import ReportView from "@/components/report";
 import SearchBox from "@/components/search";
 import { benchmarkFor, currencyOf } from "@/lib/markets";
 import type { EarningsData } from "@/lib/earnings";
+import type { FundamentalsData } from "@/lib/fundamentals";
 import { Info } from "@/components/ui";
 
 interface History {
@@ -34,6 +35,17 @@ async function loadEarnings(symbol: string): Promise<EarningsResponse> {
   }
 }
 
+type FundamentalsResponse = { available: boolean; reason?: string; data?: FundamentalsData };
+
+async function loadFundamentals(symbol: string): Promise<FundamentalsResponse> {
+  try {
+    const res = await fetch(`/api/fundamentals?symbol=${encodeURIComponent(symbol)}`);
+    return (await res.json()) as FundamentalsResponse;
+  } catch (e) {
+    return { available: false, reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "KO", "SAP.DE", "SPY"];
 
 export default function Home() {
@@ -45,6 +57,7 @@ export default function Home() {
   const [benchInfo, setBenchInfo] = useState(benchmarkFor("SPY"));
   const [models, setModels] = useState<Models | null>(null);
   const [earningsNote, setEarningsNote] = useState("");
+  const [fundamentalsNote, setFundamentalsNote] = useState("");
   const [costBps, setCostBps] = useState(5);
   const [allowShort, setAllowShort] = useState(false);
 
@@ -58,10 +71,11 @@ export default function Home() {
     try {
       // US stocks are compared with SPY, euro-area listings (e.g. SAP.DE) with the EURO STOXX 50
       const bi = benchmarkFor(symbol);
-      const [s, b, e] = await Promise.all([
+      const [s, b, e, f] = await Promise.all([
         load(symbol),
         symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null),
         symbol.startsWith("^") ? Promise.resolve<EarningsResponse>({ available: false, reason: "Indices have no earnings." }) : loadEarnings(symbol),
+        symbol.startsWith("^") ? Promise.resolve<FundamentalsResponse>({ available: false, reason: "Indices have no financial statements." }) : loadFundamentals(symbol),
       ]);
       if (s.bars.length < 800)
         throw new Error(
@@ -74,7 +88,14 @@ export default function Home() {
       // let the browser paint the "computing" state before the heavy work
       await new Promise((r) => setTimeout(r, 30));
       setEarningsNote(e.available ? "" : e.reason ?? "");
-      setModels(buildModels(s.bars, { earnings: e.available ? e.data ?? null : null }));
+      setFundamentalsNote(f.available ? "" : f.reason ?? "");
+      setModels(
+        buildModels(s.bars, {
+          earnings: e.available ? e.data ?? null : null,
+          fundamentals: f.available ? f.data ?? null : null,
+          currency: s.currency || currencyOf(symbol),
+        }),
+      );
       setStatus("done");
       const url = new URL(window.location.href);
       url.searchParams.set("t", symbol);
@@ -151,7 +172,7 @@ export default function Home() {
           {status === "loading" ? "Downloading price history…" : "Fitting GARCH, HMM, AR and ML models walk-forward. This takes a few seconds…"}
         </div>
       )}
-      {status === "done" && report && stock && <ReportView report={report} source={stock.source} earningsNote={earningsNote} />}
+      {status === "done" && report && stock && <ReportView report={report} source={stock.source} earningsNote={earningsNote} fundamentalsNote={fundamentalsNote} />}
       {status === "idle" && (
         <section className="card intro">
           <h3>What you get</h3>
@@ -161,6 +182,7 @@ export default function Home() {
             <li><b>Time-series models:</b> an AR (ARIMA) return forecast and a GARCH volatility model with expected price ranges.</li>
             <li><b>Regime detection:</b> a Hidden Markov Model that classifies the market as calm or turbulent.</li>
             <li><b>Seasonality and events:</b> day-of-week, month-of-year, turn-of-month, and how the stock behaved after big shocks.</li>
+            <li><b>Fundamentals and life cycle:</b> value, quality, financial health and growth from the financial statements, and which of five life cycle phases the company is in (start up, hyper growth, operating leverage, capital return, decline).</li>
             <li><b>Machine learning:</b> a logistic regression that turns all features into a probability of a rise.</li>
             <li><b>Honest testing:</b> every directional signal is backtested walk-forward with costs, compared with buy-and-hold, and corrected for multiple testing.</li>
           </ul>

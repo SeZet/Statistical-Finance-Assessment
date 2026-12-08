@@ -1,16 +1,24 @@
 // Server-side EODHD client (needs EODHD_API_KEY). Two calendar endpoints, each 1 API call per request
-// for up to ~50 tickers, so a whole screener batch costs 2 calls.
+// for up to ~50 tickers, so a whole screener batch costs 2 calls. Financial statements come from
+// /fundamentals, which costs 10 API calls per ticker and is cached for a day.
 import { eodhdCode, parseEarnings, parseTrends, type EarningsData } from "./earnings";
+import { isFundamentalsSymbol, parseFundamentals, type FundamentalsData } from "./fundamentals";
 
 const BASE = "https://eodhd.com/api";
 
 export const eodhdKey = () => process.env.EODHD_API_KEY?.trim() || null;
 
-async function get(path: string, key: string): Promise<unknown> {
+async function get(path: string, key: string, revalidate = 21600): Promise<unknown> {
   const url = `${BASE}/${path}${path.includes("?") ? "&" : "?"}api_token=${encodeURIComponent(key)}&fmt=json`;
-  const res = await fetch(url, { next: { revalidate: 21600 }, signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(url, { next: { revalidate }, signal: AbortSignal.timeout(25_000) });
   if (res.status === 401) throw new Error("EODHD rejected the API key (check EODHD_API_KEY)");
-  if (res.status === 403) throw new Error("The EODHD plan on this key does not include earnings data (needs Fundamentals or Calendar)");
+  if (res.status === 403)
+    throw new Error(
+      path.startsWith("fundamentals")
+        ? "The EODHD plan on this key does not include fundamental data (needs the Fundamentals plan)"
+        : "The EODHD plan on this key does not include earnings data (needs Fundamentals or Calendar)",
+    );
+  if (res.status === 404) throw new Error("EODHD has no data for this ticker");
   if (res.status === 402) throw new Error("EODHD daily API limit used up");
   if (res.status === 429) throw new Error("EODHD rate limit reached, try again in a minute");
   if (!res.ok) throw new Error(`EODHD HTTP ${res.status}`);
@@ -39,5 +47,25 @@ export async function fetchEarningsData(symbols: string[], key: string): Promise
     if (!r.length && !t.length) continue;
     out.set(symbol, { symbol, code, reports: r, trends: t, source: "EODHD" });
   }
+  return out;
+}
+
+/** Financial statements for one ticker (10 API calls, cached for a day). Null for ETFs, indices and crypto. */
+export async function fetchFundamentals(symbol: string, key: string): Promise<FundamentalsData | null> {
+  const code = eodhdCode(symbol);
+  if (!code || !isFundamentalsSymbol(symbol)) return null;
+  const json = await get(`fundamentals/${encodeURIComponent(code)}?filter=General,Financials,outstandingShares`, key, 86400);
+  return parseFundamentals(json, symbol, code);
+}
+
+/** Statements for several tickers in parallel; tickers that fail or have none are omitted. */
+export async function fetchFundamentalsMany(symbols: string[], key: string): Promise<Map<string, FundamentalsData>> {
+  const out = new Map<string, FundamentalsData>();
+  await Promise.all(
+    symbols.map(async (s) => {
+      const f = await fetchFundamentals(s, key).catch(() => null);
+      if (f) out.set(s, f);
+    }),
+  );
   return out;
 }

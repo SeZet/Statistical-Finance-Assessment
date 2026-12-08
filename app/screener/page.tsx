@@ -12,6 +12,7 @@ import { SECTORS, sectorById } from "@/lib/sectors";
 import { INDICES, indexById, universeInfo, type Member } from "@/lib/universe";
 import { Badge, Card, Info, Seg } from "@/components/ui";
 import SectorOverview from "@/components/sectors";
+import FundamentalsScreen from "@/components/fundamentals-screen";
 import { favourable, hasSkill, tint, type IndexState } from "@/components/screen-util";
 
 type SortKey = "pUp" | "riskAdj" | "tiltZ" | "expectedRet" | "downside" | "symbol";
@@ -39,6 +40,7 @@ export default function Screener() {
   const [desc, setDesc] = useState(true);
   const [onlySkill, setOnlySkill] = useState(false);
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"forecast" | "fund">("forecast");
   const started = useRef<Set<string>>(new Set());
   const def = universeInfo(index);
   const top = index === "sectors" || index.startsWith("sector-") ? "sectors" : index;
@@ -145,7 +147,12 @@ export default function Screener() {
   }
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("index") ?? "";
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("view") === "fund") {
+      setView("fund");
+      setH(126);
+    }
+    const q = sp.get("index") ?? "";
     select(q === "sectors" || (q.startsWith("sector-") && sectorById(q.slice(7))) ? q : indexById(q).id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -243,6 +250,36 @@ export default function Screener() {
           onScreen={(id) => ensure(`sector-${id}`)}
           onScreenAll={screenAllSectors}
         />
+      ) : (
+        <>
+      <div className="toolbar">
+        <Seg
+          label="View"
+          options={[
+            { v: "forecast", l: "Statistical forecast" },
+            { v: "fund", l: "Fundamentals & life cycle" },
+          ]}
+          value={view}
+          onChange={(v) => {
+            setView(v);
+            const url = new URL(window.location.href);
+            if (v === "fund") url.searchParams.set("view", "fund");
+            else url.searchParams.delete("view");
+            window.history.replaceState(null, "", url);
+          }}
+        />
+        {view === "fund" && <input className="filter" placeholder="Filter ticker or name" value={query} onChange={(e) => setQuery(e.target.value)} />}
+      </div>
+      {view === "fund" ? (
+        <>
+          {(running || done < total || !total) && (
+            <div className="progress">
+              <div className="bar" style={{ width: `${total ? (100 * done) / total : 0}%` }} />
+              <span>{total ? `Screening ${done} / ${total} stocks…` : "Loading the constituent list…"}</span>
+            </div>
+          )}
+          <FundamentalsScreen rows={all} running={running} h={h} setH={setH} query={query} sectorScreen={index.startsWith("sector-")} />
+        </>
       ) : (
         <>
       <div className="callout">
@@ -413,6 +450,8 @@ export default function Screener() {
           advice.
         </p>
       </Card>
+        </>
+      )}
         </>
       )}
     </main>

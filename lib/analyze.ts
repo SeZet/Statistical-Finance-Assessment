@@ -15,6 +15,7 @@ import {
   verdictFor,
 } from "./backtest";
 import { earningsSeries, type EarningsData, type EarningsSeries } from "./earnings";
+import { PHASES, fundamentalSeries, type FundamentalSeries, type FundamentalsData } from "./fundamentals";
 import { GarchResult, analyzeGarch } from "./garch";
 import { buildFan, type FanResult } from "./forecast";
 import { HmmResult, analyzeHmm } from "./hmm";
@@ -106,7 +107,12 @@ export interface Models {
   fan: FanResult;
   /** Earnings / estimate data (EODHD) if available, and the aligned signal series built from it. */
   earnings: { data: EarningsData; series: EarningsSeries } | null;
+  /** Financial statements (EODHD) if available, with the walk-forward scores and life cycle phases. */
+  fundamentals: { data: FundamentalsData; series: FundamentalSeries; signalsUsed: boolean } | null;
 }
+
+/** Fundamental signals are only tested when statements are known within the first year of the window. */
+export const FUND_MAX_START = 252;
 
 /** Earnings signals need enough reported quarters to estimate anything. */
 export const MIN_EARNINGS_REPORTS = 8;
@@ -156,7 +162,15 @@ export interface Report {
 }
 
 /** Expensive, option-independent part: indicators and walk-forward model forecasts. */
-export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = null }: { maxBars?: number; earnings?: EarningsData | null } = {}): Models {
+export function buildModels(
+  barsAll: Bar[],
+  {
+    maxBars = MAX_BARS,
+    earnings = null,
+    fundamentals = null,
+    currency = "USD",
+  }: { maxBars?: number; earnings?: EarningsData | null; fundamentals?: FundamentalsData | null; currency?: string } = {},
+): Models {
   const bars = barsAll.slice(-maxBars);
   const dates = bars.map((b) => b.date);
   const prices = bars.map((b) => b.adjClose);
@@ -483,6 +497,52 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
       });
   }
 
+  // ---------- fundamentals & life cycle (EODHD statements) ----------
+  let fund: Models["fundamentals"] = null;
+  if (fundamentals && (fundamentals.quarterly.length || fundamentals.yearly.length)) {
+    const series = fundamentalSeries(dates, bars.map((b) => b.close), prices, fundamentals, currency);
+    // Only test the signals when statements cover (almost) the whole window, so that they do not
+    // shorten the common evaluation period of every other signal.
+    const firstIdx = series.firstKnown ? dates.indexOf(series.firstKnown) : -1;
+    const signalsUsed = firstIdx >= 0 && firstIdx <= FUND_MAX_START && series.plain.filter(isNum).length >= 252 * 3;
+    fund = { data: fundamentals, series, signalsUsed };
+    if (signalsUsed) {
+      const fmtScore = (v: number) => `${Math.round(v * 100)}th pct. of own history`;
+      signals.push(
+        {
+          id: "fundplain",
+          name: "Fundamental score (plain)",
+          family: "Fundamentals & life cycle",
+          guideAnchor: "fund-score-plain",
+          kind: "bucket",
+          values: series.plain,
+          bucketing: { type: "quantile", bins: 5 },
+          formatValue: fmtScore,
+        },
+        {
+          id: "fundlc",
+          name: "Fundamental score (life cycle aware)",
+          family: "Fundamentals & life cycle",
+          guideAnchor: "fund-score-lifecycle",
+          kind: "bucket",
+          values: series.lifeCycle,
+          bucketing: { type: "quantile", bins: 5 },
+          formatValue: fmtScore,
+        },
+        {
+          id: "phase",
+          name: "Life cycle phase",
+          family: "Fundamentals & life cycle",
+          guideAnchor: "life-cycle",
+          kind: "bucket",
+          values: series.phase,
+          bucketing: { type: "category", labels: PHASES.map((p) => p.name) },
+          formatValue: (v) => PHASES[v]?.name ?? "",
+        },
+      );
+    }
+  }
+
   const bands = { upper: [] as number[], lower: [] as number[], mid: sma(prices, 20) };
   const sd20 = prices.map((_, i) => (i >= 19 ? stdOf(prices.slice(i - 19, i + 1)) : NaN));
   bands.upper = bands.mid.map((m, i) => m + 2 * sd20[i]);
@@ -510,6 +570,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
     arOrder: ar.model?.p ?? 0,
     overlays: { sma50, sma200, bbUpper: bands.upper, bbLower: bands.lower, bbMid: bands.mid, rsi14 },
     earnings: earn,
+    fundamentals: fund,
   };
   return { ...models, fan: buildFan(models as Models, HORIZONS) };
 }
