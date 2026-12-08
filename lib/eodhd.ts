@@ -2,7 +2,7 @@
 // for up to ~50 tickers, so a whole screener batch costs 2 calls. Financial statements come from
 // /fundamentals, which costs 10 API calls per ticker and is cached for a day.
 import { eodhdCode, parseEarnings, parseTrends, type EarningsData } from "./earnings";
-import { isFundamentalsSymbol, parseFundamentals, type FundamentalsData } from "./fundamentals";
+import { describeShape, isFundamentalsSymbol, parseFundamentals, type FundamentalsData } from "./fundamentals";
 
 const BASE = "https://eodhd.com/api";
 
@@ -50,12 +50,19 @@ export async function fetchEarningsData(symbols: string[], key: string): Promise
   return out;
 }
 
-/** Financial statements for one ticker (10 API calls, cached for a day). Null for ETFs, indices and crypto. */
-export async function fetchFundamentals(symbol: string, key: string): Promise<FundamentalsData | null> {
+/** Financial statements for one ticker (10 API calls, cached for a day). Null for ETFs, indices and crypto.
+ *  Asks for the needed sections only; if that response cannot be read, retries once with the full object. */
+export async function fetchFundamentals(symbol: string, key: string, debug?: Record<string, unknown>): Promise<FundamentalsData | null> {
   const code = eodhdCode(symbol);
   if (!code || !isFundamentalsSymbol(symbol)) return null;
-  const json = await get(`fundamentals/${encodeURIComponent(code)}?filter=General,Financials,outstandingShares`, key, 86400);
-  return parseFundamentals(json, symbol, code);
+  const path = `fundamentals/${encodeURIComponent(code)}`;
+  const filtered = await get(`${path}?filter=General,Financials,outstandingShares`, key, 86400).catch((e) => ({ __error: e instanceof Error ? e.message : String(e) }));
+  if (debug) debug.filtered = describeShape(filtered);
+  const parsed = (filtered as { __error?: string }).__error ? null : parseFundamentals(filtered, symbol, code);
+  if (parsed) return parsed;
+  const full = await get(path, key, 86400);
+  if (debug) debug.full = describeShape(full);
+  return parseFundamentals(full, symbol, code);
 }
 
 /** Statements for several tickers in parallel; tickers that fail or have none are omitted. */

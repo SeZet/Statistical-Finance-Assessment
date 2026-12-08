@@ -17,8 +17,14 @@ export async function GET(req: NextRequest) {
   if (!isFundamentalsSymbol(symbol)) return NextResponse.json({ available: false, reason: "Indices, currencies and crypto have no financial statements." });
   const key = eodhdKey();
   if (!key) return NextResponse.json({ available: false, reason: "EODHD_API_KEY is not set on the server, so fundamental signals are off." });
+  const debug = req.nextUrl.searchParams.get("debug") ? ({ code: symbol } as Record<string, unknown>) : undefined;
   try {
-    const data = await fetchFundamentals(symbol, key);
+    const data = await fetchFundamentals(symbol, key, debug);
+    if (debug)
+      return NextResponse.json({
+        ...debug,
+        parsed: data ? { sector: data.sector, currency: data.currency, quarterly: data.quarterly.length, yearly: data.yearly.length, last: data.quarterly.at(-1) ?? data.yearly.at(-1) ?? null } : null,
+      });
     if (!data)
       return NextResponse.json(
         { available: false, reason: `EODHD has no financial statements for ${symbol} (ETFs and indices have none).` },
@@ -26,6 +32,6 @@ export async function GET(req: NextRequest) {
       );
     return NextResponse.json({ available: true, data }, { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400" } });
   } catch (e) {
-    return NextResponse.json({ available: false, reason: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json({ available: false, reason: e instanceof Error ? e.message : String(e), ...(debug ?? {}) });
   }
 }

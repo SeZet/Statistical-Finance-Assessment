@@ -298,9 +298,9 @@ export function normaliseSplits(periods: FundPeriod[]): FundPeriod[] {
 /** Parse the EODHD /fundamentals response. Returns null for ETFs, funds and tickers without statements. */
 export function parseFundamentals(json: unknown, symbol: string, code: string): FundamentalsData | null {
   const j = json as Rec | null;
-  if (!j || typeof j !== "object") return null;
+  if (!j || typeof j !== "object" || Array.isArray(j)) return null;
   const g = (j.General ?? {}) as Rec;
-  const fin = j.Financials as Rec | undefined;
+  const fin = findFinancials(j);
   if (!fin) return null;
   const sharesByDate = new Map<string, number>();
   const os = (j.outstandingShares as Rec | undefined)?.quarterly as Rec | undefined;
@@ -329,6 +329,41 @@ export function parseFundamentals(json: unknown, symbol: string, code: string): 
     quarterly,
     yearly,
     source: "EODHD",
+  };
+}
+
+/** The Financials block, whether the response is the full object, a filtered one, or the block itself. */
+function findFinancials(j: Rec): Rec | undefined {
+  const isFin = (x: unknown) => !!x && typeof x === "object" && ["Income_Statement", "Balance_Sheet", "Cash_Flow"].some((k) => k in (x as Rec));
+  if (isFin(j.Financials)) return j.Financials as Rec;
+  if (isFin(j)) return j;
+  // filtered responses can key sections by their path, e.g. "Financials::Income_Statement"
+  const out: Rec = {};
+  for (const [k, v] of Object.entries(j)) {
+    const m = k.match(/^Financials::(Income_Statement|Balance_Sheet|Cash_Flow)$/);
+    if (m) out[m[1]] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Short description of a response's shape, for troubleshooting (no values). */
+export function describeShape(json: unknown): Record<string, unknown> {
+  if (!json || typeof json !== "object") return { type: typeof json, value: typeof json === "string" ? String(json).slice(0, 200) : null };
+  if (Array.isArray(json)) return { type: "array", length: json.length };
+  const j = json as Rec;
+  const fin = findFinancials(j);
+  const count = (name: string, f: string) => {
+    const b = (fin?.[name] as Rec | undefined)?.[f];
+    return b && typeof b === "object" ? Object.keys(b).length : null;
+  };
+  return {
+    topKeys: Object.keys(j).slice(0, 30),
+    financialsFound: !!fin,
+    financialsKeys: fin ? Object.keys(fin) : null,
+    incomeQuarterly: count("Income_Statement", "quarterly"),
+    incomeYearly: count("Income_Statement", "yearly"),
+    balanceQuarterly: count("Balance_Sheet", "quarterly"),
+    cashFlowQuarterly: count("Cash_Flow", "quarterly"),
   };
 }
 

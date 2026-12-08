@@ -175,3 +175,13 @@ describe("sector-relative scores and the factor check", () => {
     }
   }, 120_000);
 });
+
+describe("response shapes", () => {
+  it("reads filtered responses keyed by path and bare Financials blocks", () => {
+    const j = eodhdJson();
+    const byPath = { General: j.General, "Financials::Income_Statement": j.Financials.Income_Statement, "Financials::Balance_Sheet": j.Financials.Balance_Sheet, "Financials::Cash_Flow": j.Financials.Cash_Flow };
+    expect(parseFundamentals(byPath, "T", "T.US")?.quarterly).toHaveLength(8);
+    expect(parseFundamentals(j.Financials, "T", "T.US")?.quarterly).toHaveLength(8);
+    expect(parseFundamentals({ error: "x" }, "T", "T.US")).toBeNull();
+  });
+});
