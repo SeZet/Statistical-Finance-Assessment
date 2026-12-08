@@ -225,7 +225,7 @@ export function bucketForecasts(
   return out;
 }
 
-function equityStats(daily: number[]): EquityStats {
+function equityStats(daily: number[], year = TRADING_DAYS): EquityStats {
   let eq = 1;
   let peak = 1;
   let mdd = 0;
@@ -234,13 +234,13 @@ function equityStats(daily: number[]): EquityStats {
     peak = Math.max(peak, eq);
     mdd = Math.min(mdd, eq / peak - 1);
   }
-  const years = daily.length / TRADING_DAYS;
-  const vol = std(daily) * Math.sqrt(TRADING_DAYS);
+  const years = daily.length / year;
+  const vol = std(daily) * Math.sqrt(year);
   return {
     totalReturn: eq - 1,
     cagr: Math.pow(eq, 1 / years) - 1,
     vol,
-    sharpe: vol > 0 ? (mean(daily) * TRADING_DAYS) / vol : NaN,
+    sharpe: vol > 0 ? (mean(daily) * year) / vol : NaN,
     maxDrawdown: mdd,
   };
 }
@@ -255,6 +255,7 @@ export function evaluate(
   fwd: number[],
   start: number,
   opt: BacktestOptions,
+  year = TRADING_DAYS,
 ): BacktestResult {
   const n = prices.length;
   const d = forecast.rel.map((rel, t) => {
@@ -315,7 +316,7 @@ export function evaluate(
   // overlapping h-day returns → effective sample size n / h
   const se = Math.sqrt(std(fl) ** 2 / Math.max(1, fl.length / h) + std(fn) ** 2 / Math.max(1, fn.length / h));
   const tStat = fl.length > 2 * h && fn.length > 2 * h ? (mean(fl) - mean(fn)) / se : NaN;
-  const years = strat.length / TRADING_DAYS;
+  const years = strat.length / year;
 
   return {
     signalId,
@@ -332,8 +333,8 @@ export function evaluate(
     tStat,
     pValue: twoSidedP(tStat),
     qValue: NaN,
-    strategy: equityStats(strat),
-    buyHold: equityStats(bh),
+    strategy: equityStats(strat, year),
+    buyHold: equityStats(bh, year),
     costDragAnnual: costPaid / years,
     turnoverAnnual: turnover / years,
     equity,

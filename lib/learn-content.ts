@@ -465,6 +465,30 @@ export const COURSE: Part[] = [
         deeper: ["screener", "screener-columns", "favourable-setup", "sector-overview", "cross-sectional-check"],
       },
       {
+        id: "crypto",
+        title: "Crypto: same tools, wilder market",
+        summary: "What changes when a market trades every day and moves four times as much.",
+        minutes: 5,
+        blocks: [
+          { t: "p", text: "The **Crypto** page analyses Bitcoin, Ethereum and Solana with the same toolkit as stocks. Two things are different. Crypto trades **every day**, including weekends, so the tool counts horizons in calendar days (2 weeks = 14 days) and annualises over 365 days. And there are **no earnings**, so those signals are left out." },
+          { t: "p", text: "The bigger difference is risk. Bitcoin's volatility is usually 40–70% a year, Solana's often above 80%. Use the range example from the earlier lesson: set the volatility to 70% and the horizon to half a year, and the 95% range for a $100 coin runs from about $38 to $263." },
+          { t: "key", text: "Crypto has a **short history** (Solana only since 2020) and extreme booms and crashes. Fewer years of data mean weaker evidence, so expect \"No evidence\" and \"No skill\" even more often than for stocks, and keep positions small." },
+          {
+            t: "try",
+            steps: ["Open the Crypto page and look at the At a glance table: compare volatility and the worst fall ever with what you saw for stocks.", "Open Bitcoin and look at the forecast cone. How wide is the 90% range at half a year?", "Switch to Solana. How many years of history does it have, and does any signal show evidence of edge?"],
+            link: { href: "/crypto", label: "Open the Crypto page" },
+          },
+          {
+            t: "quiz",
+            q: "Why does the tool use 14 days, not 10, for a 2-week crypto horizon?",
+            options: ["Because crypto is more volatile", "Because crypto trades 7 days a week, so 2 weeks contain 14 daily prices", "Because Bitcoin has a longer history"],
+            answer: 1,
+            explain: "Stocks trade 5 days a week, so 2 weeks are 10 trading days. Crypto trades every day, so the same calendar time is 14 days.",
+          },
+        ],
+        deeper: ["crypto", "volatility", "effective-sample", "costs"],
+      },
+      {
         id: "portfolio",
         title: "Your portfolio and diversification",
         summary: "Why holding several stocks reduces risk, and how to analyse your own mix.",

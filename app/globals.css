@@ -313,3 +313,8 @@ a.btn { display: inline-block; border: 1px solid var(--accent); background: var(
   .topbar-in { height: auto; flex-wrap: wrap; gap: 6px; padding-top: 10px; padding-bottom: 10px; }
   .topbar nav { width: 100%; gap: 12px; overflow-x: auto; white-space: nowrap; font-size: 13.5px; }
 }
+
+/* crypto */
+table.crypto-glance { min-width: 1000px; }
+table.crypto-glance td:first-child { white-space: nowrap; }
+table.crypto-glance td { vertical-align: middle; }

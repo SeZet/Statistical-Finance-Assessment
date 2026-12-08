@@ -2,17 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { HORIZON_LABELS } from "@/lib/analyze";
+import { HORIZON_LABELS, HORIZON_SHORT } from "@/lib/calendar";
 import type { FanResult } from "@/lib/forecast";
 import { fmtDate, fmtNum, fmtP, fmtPct, fmtPrice, fmtAxisPrice } from "@/lib/format";
 import { isNum } from "@/lib/stats";
-import { C, SignedBars } from "./charts";
+import { C, SignedBars, startIndexForYears } from "./charts";
 import { Badge, Card, Info, Seg } from "./ui";
 
-/** Horizons marked on the chart (the ones asked for: 4 weeks, 6 weeks, 12 weeks, half a year). */
-const MARKS = [20, 30, 60, 126];
-
-const SHORT: Record<number, string> = { 10: "2w", 20: "4w", 30: "6w", 60: "12w", 126: "6m" };
 
 type Row = {
   d: string;
@@ -69,12 +65,14 @@ function FanTip({ active, label, payload }: { active?: boolean; label?: string; 
 }
 
 export function FanCard({ fan, dates, prices }: { fan: FanResult; dates: string[]; prices: number[] }) {
-  const [hist, setHist] = useState(252);
-  const [wh, setWh] = useState(60);
+  const [hist, setHist] = useState(1);
+  // horizons marked on the chart: 4 weeks, 6 weeks, 12 weeks and half a year
+  const MARKS = fan.horizons.slice(1).map((h) => h.horizon);
+  const [wh, setWh] = useState(fan.horizons[3]?.horizon ?? fan.horizons[0]?.horizon);
   const data = useMemo(() => {
     const rows: Row[] = [];
     const n = dates.length;
-    const start = Math.max(0, n - hist);
+    const start = startIndexForYears(dates, hist);
     const step = Math.max(1, Math.floor((n - start) / 500));
     for (let i = start; i < n - 1; i += step) rows.push({ d: dates[i], price: prices[i] });
     for (const p of fan.points) {
@@ -98,9 +96,9 @@ export function FanCard({ fan, dates, prices }: { fan: FanResult; dates: string[
         <Seg
           label="History shown"
           options={[
-            { v: 126, l: "6M history" },
-            { v: 252, l: "1Y history" },
-            { v: 756, l: "3Y history" },
+            { v: 0.5, l: "6M history" },
+            { v: 1, l: "1Y history" },
+            { v: 3, l: "3Y history" },
           ]}
           value={hist}
           onChange={setHist}
@@ -119,7 +117,7 @@ export function FanCard({ fan, dates, prices }: { fan: FanResult; dates: string[
           <Line dataKey="median" name="Median (signals combined)" stroke={C.s1} strokeWidth={2} dot={false} isAnimationActive={false} />
           <Line dataKey="price" name="Price" stroke={C.ink} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls={false} />
           {markDates.map((m) => (
-            <ReferenceLine key={m.k} x={m.d} stroke={C.axis} strokeDasharray="3 3" label={{ value: SHORT[m.k], position: "top", fill: C.ink2, fontSize: 12 }} />
+            <ReferenceLine key={m.k} x={m.d} stroke={C.axis} strokeDasharray="3 3" label={{ value: HORIZON_SHORT[m.k], position: "top", fill: C.ink2, fontSize: 12 }} />
           ))}
         </ComposedChart>
       </ResponsiveContainer>

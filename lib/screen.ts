@@ -1,5 +1,6 @@
 // Compact per-stock summary for the index screeners. Runs the same models as the detail page
 // (signals, GARCH, HMM, ML, forecast cone) on a shorter window so a whole index fits in a few requests.
+import { STOCK_CALENDAR, calendarFor, scaleDays, type MarketCalendar } from "./calendar";
 import { buildModels, type Bar } from "./analyze";
 import { currentQuarterTrend, nextReport, revision90, type EarningsData } from "./earnings";
 import type { FanSnapshot } from "./forecast";
@@ -82,7 +83,7 @@ export interface ScreenPerf {
   dd52: number;
 }
 
-export function screenPerf(bars: Bar[]): ScreenPerf {
+export function screenPerf(bars: Bar[], cal: MarketCalendar = STOCK_CALENDAR): ScreenPerf {
   const p = bars.map((b) => b.adjClose);
   const n = p.length;
   const last = p[n - 1];
@@ -91,14 +92,15 @@ export function screenPerf(bars: Bar[]): ScreenPerf {
   let y0 = n - 1;
   while (y0 > 0 && bars[y0 - 1].date.slice(0, 4) === year) y0--;
   const ytd = y0 > 0 ? last / p[y0 - 1] - 1 : NaN;
-  const hi52 = Math.max(...p.slice(Math.max(0, n - 252)));
+  const yr = cal.year;
+  const hi52 = Math.max(...p.slice(Math.max(0, n - yr)));
   return {
-    m1: back(21),
-    m3: back(63),
-    m6: back(126),
-    y1: back(252),
+    m1: back(scaleDays(cal, 21)),
+    m3: back(scaleDays(cal, 63)),
+    m6: back(scaleDays(cal, 126)),
+    y1: back(yr),
     ytd,
-    y3a: n > 756 ? (last / p[n - 757]) ** (1 / 3) - 1 : NaN,
+    y3a: n > 3 * yr ? (last / p[n - 1 - 3 * yr]) ** (1 / 3) - 1 : NaN,
     dd52: last / hi52 - 1,
   };
 }
@@ -112,7 +114,11 @@ export function screenStock(
   earnings: EarningsData | null = null,
   fundamentals: FundamentalsData | null = null,
 ): ScreenRow {
-  const m = buildModels(bars, { maxBars: SCREEN_BARS, earnings, fundamentals, currency });
+  // crypto runs on calendar days; its horizons are reported under the matching stock horizon keys
+  // (28 days → the "4 weeks" column keyed 20, and so on) so tables line up by calendar time
+  const cal = calendarFor(symbol);
+  const m = buildModels(bars, { calendar: cal, maxBars: (SCREEN_BARS / STOCK_CALENDAR.year) * cal.year, earnings, fundamentals, currency });
+  const key = (h: number) => STOCK_CALENDAR.horizons[cal.horizons.indexOf(h)];
   const asOf = bars[bars.length - 1].date;
   const lastRep = earnings?.reports.filter((r) => r.actual !== null).at(-1) ?? null;
   const live = earnings ? currentQuarterTrend(earnings, asOf) : null;
@@ -136,13 +142,13 @@ export function screenStock(
     bars: m.prices.length,
     volAnnual: m.garch.currentVolAnnual,
     regimeTurbulent: m.hmm.currentTurbulent,
-    perf: screenPerf(bars),
+    perf: screenPerf(bars, cal),
     earn,
     fund: screenFund(m),
     horizons: m.fan.horizons
-      .filter((h) => SCREEN_HORIZONS.includes(h.horizon))
+      .filter((h) => SCREEN_HORIZONS.includes(key(h.horizon)))
       .map((h) => ({
-        horizon: h.horizon,
+        horizon: key(h.horizon),
         pUp: h.pUp,
         pUpBaseline: h.pUpBaseline,
         medianRet: h.p50 / last - 1,
