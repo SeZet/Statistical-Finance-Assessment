@@ -107,16 +107,20 @@ export interface GarchResult {
  * Full GARCH analysis on prices. `r[t]` is the return from t-1 to t.
  * Walk-forward: parameters are re-estimated every `refit` days using only past data.
  */
-export function analyzeGarch(p: number[], horizons: number[], refit = 63, window = 1500, minTrain = 500): GarchResult {
+export function analyzeGarch(
+  p: number[],
+  horizons: number[],
+  { refit = 63, window = 1500, minTrain = 500, year = TRADING_DAYS }: { refit?: number; window?: number; minTrain?: number; year?: number } = {},
+): GarchResult {
   const r = p.map((v, i) => (i === 0 ? NaN : v / p[i - 1] - 1));
   const fitR = r.slice(Math.max(1, r.length - window));
   const params = fitGarch(fitR);
   const cv = conditionalVariance(r.map((x, i) => (i === 0 ? 0 : x)), params);
   const last = r.length - 1;
   const nextVar = params.omega + params.alpha * (r[last] * 100 - params.mu) ** 2 + params.beta * cv[last];
-  const condVolAnnual = cv.map((v) => (Math.sqrt(v) / 100) * Math.sqrt(TRADING_DAYS));
+  const condVolAnnual = cv.map((v) => (Math.sqrt(v) / 100) * Math.sqrt(year));
   const sortedVols = [...condVolAnnual.slice(1)].sort((a, b) => a - b);
-  const cur = Math.sqrt(nextVar) / 100 * Math.sqrt(TRADING_DAYS);
+  const cur = Math.sqrt(nextVar) / 100 * Math.sqrt(year);
   const pct = sortedVols.findIndex((v) => v >= cur);
   const lastPrice = p[last];
 
@@ -201,7 +205,7 @@ export function analyzeGarch(p: number[], horizons: number[], refit = 63, window
     params,
     persistence: params.alpha + params.beta,
     halfLifeDays: halfLife(params),
-    longRunVolAnnual: (Math.sqrt(longRunVariance(params)) / 100) * Math.sqrt(TRADING_DAYS),
+    longRunVolAnnual: (Math.sqrt(longRunVariance(params)) / 100) * Math.sqrt(year),
     currentVolAnnual: cur,
     volPercentile: pct < 0 ? 1 : pct / sortedVols.length,
     forecasts,

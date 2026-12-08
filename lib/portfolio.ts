@@ -6,6 +6,7 @@
 // through adjusted prices. On a day when a holding has no quote (exchange holiday) its return is 0.
 // Before a holding's first quote, the remaining holdings are re-weighted; the series starts once
 // holdings worth at least MIN_COVERAGE of today's value have data.
+import { isCryptoSymbol } from "./calendar";
 import type { Bar } from "./analyze";
 import { isNum } from "./stats";
 
@@ -81,9 +82,11 @@ export function buildPortfolio(holdings: HoldingData[], fx: Record<string, FxSer
   const usable = holdings.filter((h) => h.shares > 0 && h.bars.length > 1);
   if (!usable.length) throw new Error("Add at least one holding with a positive number of shares.");
 
-  // calendar: union of all trading days
+  // calendar: union of all trading days. Crypto trades at weekends too; when the portfolio also holds
+  // stocks, coins are sampled on stock trading days (a Monday return then includes the weekend).
   const dateSet = new Set<string>();
-  for (const h of usable) for (const b of h.bars) dateSet.add(b.date);
+  const stocks = usable.filter((h) => !isCryptoSymbol(h.symbol));
+  for (const h of stocks.length ? stocks : usable) for (const b of h.bars) dateSet.add(b.date);
   const dates = [...dateSet].sort();
   const n = dates.length;
 

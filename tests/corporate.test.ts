@@ -189,7 +189,7 @@ describe("corporate signals in the analysis", () => {
     expect(m.corporate?.series.insiders?.buyers.length).toBe(m.dates.length);
     const rep = buildReport("DEMO", "Demo", bars, bars, m);
     expect(rep.signals.find((s) => s.signal.id === "divtrend")?.byHorizon[60].backtest).toBeTruthy();
-    const row = expandRow(compactRow(screenStock("DEMO21", "Demo", "test", bars, "USD", null, corporate)));
+    const row = expandRow(compactRow(screenStock("DEMO21", "Demo", "test", bars, "USD", null, null, corporate)));
     expect(row.horizons.length).toBeGreaterThan(0);
   });
 

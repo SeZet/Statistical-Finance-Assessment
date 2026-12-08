@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { HORIZONS, HORIZON_LABELS, type Report, type SignalReport } from "@/lib/analyze";
+import { HORIZON_LABELS, type Report, type SignalReport } from "@/lib/analyze";
 import type { BacktestResult } from "@/lib/backtest";
 import { fmtDate, fmtNum, fmtP, fmtPct, fmtPrice } from "@/lib/format";
 import { currencySign } from "@/lib/markets";
@@ -12,14 +12,16 @@ import { Badge, Card, Info, Seg, Stat } from "./ui";
 import { FanCard } from "./fan";
 import EarningsTab from "./earnings";
 import CorporateTab, { type CorporateNotes } from "./corporate";
+import FundamentalsTab from "./fundamentals";
 
-type Tab = "overview" | "performance" | "signals" | "earnings" | "corporate" | "volatility" | "regimes" | "seasonality" | "ml";
+type Tab = "overview" | "performance" | "signals" | "earnings" | "fundamentals" | "corporate" | "volatility" | "regimes" | "seasonality" | "ml";
 
 const TABS: { v: Tab; l: string }[] = [
   { v: "overview", l: "Overview" },
   { v: "performance", l: "Past performance" },
   { v: "signals", l: "Signals & backtests" },
   { v: "earnings", l: "Earnings & analysts" },
+  { v: "fundamentals", l: "Fundamentals & life cycle" },
   { v: "corporate", l: "Insiders & dividends" },
   { v: "volatility", l: "Volatility (GARCH)" },
   { v: "regimes", l: "Regimes (HMM)" },
@@ -33,17 +35,19 @@ export default function ReportView({
   report,
   source,
   earningsNote = "",
+  fundamentalsNote = "",
   corporateNotes,
   hideTabs = [],
 }: {
   report: Report;
   source: string;
   earningsNote?: string;
+  fundamentalsNote?: string;
   corporateNotes?: CorporateNotes;
   hideTabs?: string[];
 }) {
   const [tab, setTab] = useState<Tab>("overview");
-  const [h, setH] = useState(10);
+  const [h, setH] = useState(report.models.calendar.horizons[0]);
   return (
     <div>
       <div className="report-head">
@@ -52,7 +56,7 @@ export default function ReportView({
             {report.name} <span className="muted">({report.symbol})</span>
           </h2>
           <div className="muted small">
-            Last close {currencySign(report.currency)}{fmtPrice(report.lastPrice)} on {fmtDate(report.lastDate)} · {report.nBars.toLocaleString()} trading days analysed (
+            Last close {currencySign(report.currency)}{fmtPrice(report.lastPrice)} on {fmtDate(report.lastDate)} · {report.nBars.toLocaleString()} {report.models.calendar.dayWord} analysed (
             {fmtDate(report.perf.start)} – {fmtDate(report.perf.end)}) · Data: {source}
           </div>
         </div>
@@ -67,8 +71,9 @@ export default function ReportView({
       {tab === "overview" && <Overview report={report} onOpenSignals={(hh) => { setH(hh); setTab("signals"); }} />}
       {tab === "performance" && <Performance report={report} />}
       {tab === "signals" && <Signals report={report} h={h} setH={setH} />}
-      {tab === "earnings" && <EarningsTab report={report} note={earningsNote} onOpenSignals={() => { setH(20); setTab("signals"); }} />}
-      {tab === "corporate" && <CorporateTab report={report} notes={corporateNotes} onOpenSignals={() => { setH(60); setTab("signals"); }} />}
+      {tab === "earnings" && <EarningsTab report={report} note={earningsNote} onOpenSignals={() => { setH(report.models.calendar.horizons[1]); setTab("signals"); }} />}
+      {tab === "fundamentals" && <FundamentalsTab report={report} note={fundamentalsNote} onOpenSignals={() => { setH(report.models.calendar.horizons.at(-1)!); setTab("signals"); }} />}
+      {tab === "corporate" && <CorporateTab report={report} notes={corporateNotes} onOpenSignals={() => { setH(report.models.calendar.horizons[3] ?? report.models.calendar.horizons.at(-1)!); setTab("signals"); }} />}
       {tab === "volatility" && <Volatility report={report} />}
       {tab === "regimes" && <Regimes report={report} />}
       {tab === "seasonality" && <Seasonality report={report} />}
@@ -98,7 +103,7 @@ function Overview({ report, onOpenSignals }: { report: Report; onOpenSignals: (h
               <div className="card-h">
                 <h3>
                   Next {HORIZON_LABELS[s.horizon]} <Info anchor="horizon-summary" />
-                  <div className="muted small">{s.horizon} trading days</div>
+                  <div className="muted small">{s.horizon} {models.calendar.dayWord}</div>
                 </h3>
               </div>
               <div className="kv">
@@ -332,7 +337,7 @@ function Signals({ report, h, setH }: { report: Report; h: number; setH: (h: num
   return (
     <>
       <div className="toolbar">
-        <Seg label="Horizon" options={HORIZONS.map((x) => ({ v: x, l: HORIZON_LABELS[x] }))} value={h} onChange={setH} />
+        <Seg label="Horizon" options={report.models.calendar.horizons.map((x) => ({ v: x, l: HORIZON_LABELS[x] }))} value={h} onChange={setH} />
         <span className="muted small">
           Walk-forward test period {fmtDate(first.startDate)} – {fmtDate(first.endDate)} · costs {report.options.costBps} bps per trade ·{" "}
           {report.options.allowShort ? "long/short" : "long or cash"} <Info anchor="walk-forward" label="How the backtest works" />
@@ -583,7 +588,7 @@ function Volatility({ report }: { report: Report }) {
         </Card>
       </div>
       <Card title="Conditional volatility (annualised)" anchor="garch">
-        <SeriesChart dates={report.models.dates} series={[{ key: "v", name: "GARCH volatility", values: g.condVolAnnual, color: C.s1 }]} format={pctFmt(0)} height={260} defaultRange={2520} />
+        <SeriesChart dates={report.models.dates} series={[{ key: "v", name: "GARCH volatility", values: g.condVolAnnual, color: C.s1 }]} format={pctFmt(0)} height={260} defaultRange={10} />
       </Card>
       <Card title="Model parameters" anchor="garch-params">
         <div className="kv">
@@ -609,7 +614,7 @@ function Regimes({ report }: { report: Report }) {
     <>
       <div className="stats-row">
         <Stat label="P(turbulent) today" value={fmtPct(m.currentTurbulent, 0)} anchor="hmm" />
-        {HORIZONS.map((h) => (
+        {report.models.calendar.horizons.map((h) => (
           <Stat key={h} label={`P(turbulent) in ${HORIZON_LABELS[h]}`} value={fmtPct(m.forecastTurbulent[h], 0)} anchor="transition-matrix" />
         ))}
         <Stat label="Typical calm spell" value={`${fmtNum(m.expectedDuration[0], 0)} days`} anchor="regime-duration" />
@@ -660,7 +665,7 @@ function Regimes({ report }: { report: Report }) {
         </Card>
       </div>
       <Card title="Price" anchor="hmm">
-        <SeriesChart dates={report.models.dates} series={[{ key: "p", name: "Price", values: report.models.prices, color: C.ink }]} format={(v) => fmtPrice(v)} height={220} defaultRange={2520} log />
+        <SeriesChart dates={report.models.dates} series={[{ key: "p", name: "Price", values: report.models.prices, color: C.ink }]} format={(v) => fmtPrice(v)} height={220} defaultRange={10} log />
       </Card>
       <Card title="Probability of the turbulent regime" anchor="smoothed-vs-filtered" sub="Smoothed uses the whole history (hindsight); walk-forward uses only past data and is what the backtest sees.">
         <SeriesChart
@@ -672,7 +677,7 @@ function Regimes({ report }: { report: Report }) {
           format={pctFmt(0)}
           height={220}
           domain={[0, 1]}
-          defaultRange={2520}
+          defaultRange={10}
         />
       </Card>
     </>
@@ -728,7 +733,7 @@ function Seasonality({ report }: { report: Report }) {
           <SeasonTable rows={s.monthOfYear} />
         </Card>
       </div>
-      <Card title="Turn-of-the-month effect" anchor="turn-of-month" sub="Last trading day of a month plus the first three of the next">
+      <Card title="Turn-of-the-month effect" anchor="turn-of-month" sub={`Last ${report.models.calendar.id === "crypto" ? "day" : "trading day"} of a month plus the first three of the next`}>
         <SeasonTable rows={s.turnOfMonth} />
       </Card>
     </>
@@ -739,7 +744,7 @@ function Seasonality({ report }: { report: Report }) {
 
 function Ml({ report }: { report: Report }) {
   const ml = report.models.ml;
-  const [h, setH] = useState(10);
+  const [h, setH] = useState(report.models.calendar.horizons[0]);
   const row = ml.byHorizon.find((b) => b.horizon === h)!;
   return (
     <>
@@ -781,7 +786,7 @@ function Ml({ report }: { report: Report }) {
         </table>
       </Card>
       <div className="toolbar">
-        <Seg label="Horizon" options={HORIZONS.map((x) => ({ v: x, l: HORIZON_LABELS[x] }))} value={h} onChange={setH} />
+        <Seg label="Horizon" options={report.models.calendar.horizons.map((x) => ({ v: x, l: HORIZON_LABELS[x] }))} value={h} onChange={setH} />
       </div>
       <div className="grid2">
         <Card title="Feature weights (standardised)" anchor="coefficients">

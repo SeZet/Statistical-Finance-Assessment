@@ -33,14 +33,15 @@ function groupRows(labels: string[], keys: number[], rets: number[]): SeasonRow[
 
 const dow = (d: string) => new Date(d + "T00:00:00Z").getUTCDay(); // 0 = Sunday
 
-export function dayOfWeek(dates: string[], p: number[]): SeasonRow[] {
+export function dayOfWeek(dates: string[], p: number[], weekdays: 5 | 7 = 5): SeasonRow[] {
   const rets: number[] = [];
   const keys: number[] = [];
   for (let i = 1; i < p.length; i++) {
     rets.push(p[i] / p[i - 1] - 1);
-    keys.push(dow(dates[i]) - 1);
+    keys.push((dow(dates[i]) + 6) % 7); // Monday = 0 … Sunday = 6
   }
-  return groupRows(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], keys, rets);
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  return groupRows(days.slice(0, weekdays), keys, rets);
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -402,6 +402,109 @@ export const COURSE: Part[] = [
         deeper: ["insider-data", "insider-buying", "insider-net", "dividend-yield", "dividend-trend", "stock-splits", "index-membership-signal"],
       },
       {
+        id: "fundamentals",
+        title: "Fundamentals: value, quality, health and growth",
+        summary: "Judging the business behind the stock from its financial statements.",
+        minutes: 7,
+        blocks: [
+          { t: "p", text: "Every other signal in the app looks at the price chart. **Fundamental signals** look at the company itself: its income statement (sales, profits), balance sheet (what it owns and owes) and cash-flow statement (where the cash came from and went). The app reads them quarterly from EODHD." },
+          { t: "p", text: "The numbers are grouped into four **pillars**:" },
+          {
+            t: "list",
+            items: [
+              "**Value**: is the stock cheap relative to what the company earns, owns and pays out? Earnings yield (the inverse of the P/E), free-cash-flow yield, book to market, sales to enterprise value, shareholder yield.",
+              "**Quality**: is it a good business? Return on equity, gross profit relative to assets, operating margin and its change, and accruals (profits that are not backed by cash).",
+              "**Financial health**: can it carry its debt and survive a bad year? Debt to assets, interest cover, current ratio, cash runway.",
+              "**Growth**: how fast are sales and profits rising?",
+            ],
+          },
+          {
+            t: "example",
+            title: "Example: earnings yield",
+            text: [
+              "A company earns $5 billion a year and the stock market values it at $100 billion. Its earnings yield is 5 / 100 = 5%, which is a P/E of 20.",
+              "If the share price halves, the earnings yield doubles to 10%. Cheaper stock, higher yield, better value score, as long as the earnings hold up.",
+            ],
+          },
+          { t: "p", text: "A ratio on its own says little: a 10% margin is excellent for a supermarket and weak for a software company. So the app turns every metric into a **percentile**. In the screeners each stock is ranked against **its sector peers** (100 = best in its sector). On a stock's analysis page it is compared with **its own history** (100 = the best this company has looked)." },
+          { t: "key", text: "Value and quality are among the best-documented effects in finance research, but they work slowly, over months and years, and can disappoint for long stretches. Look at the half-year horizon first." },
+          { t: "p", text: "One detail matters a lot for honest backtests: a quarterly report is only used from the day it was **published**, often 4–6 weeks after the quarter ended. Using it earlier would be cheating with information nobody had yet." },
+          {
+            t: "quiz",
+            q: "Stock A has a P/E of 10, stock B a P/E of 25. Which statement is correct?",
+            options: [
+              "A is always the better investment",
+              "A has the higher earnings yield (10% vs 4%), but whether it is better depends on quality, debt and growth too",
+              "B is cheaper because its P/E is higher",
+            ],
+            answer: 1,
+            explain: "A lower P/E means a higher earnings yield, so A looks cheaper. Cheap stocks can be cheap for good reasons (falling sales, high debt), which is why the app combines value with the other pillars.",
+          },
+        ],
+        deeper: ["fundamentals-data", "fundamental-metrics", "pillar-value", "pillar-quality", "pillar-health", "pillar-growth"],
+      },
+      {
+        id: "life-cycle",
+        title: "The company life cycle: five phases",
+        summary: "Why the same P/E means different things for a start up and a mature company.",
+        minutes: 8,
+        blocks: [
+          { t: "p", text: "Companies go through a life cycle, and what makes them a good investment changes along the way. The app sorts every company into one of five phases, re-checked every quarter with the numbers known at that time:" },
+          {
+            t: "list",
+            items: [
+              "**Start up**: losing money or burning cash while building the business. What matters: sales growth, gross margins and how long the cash lasts.",
+              "**Hyper growth**: profitable or cash-generative, with sales growing 20% a year or more. What matters: keeping growth up with healthy margins, at a price that is not absurd relative to sales.",
+              "**Operating leverage**: growth slows to 5–20%, but profits rise faster than sales because costs grow more slowly. What matters: expanding margins and profit growth.",
+              "**Capital return**: mature, slow growth, and half or more of the cash goes back to shareholders as dividends and buybacks. What matters: free-cash-flow yield, payouts and quality. This is where classic value investing works best.",
+              "**Decline**: sales shrinking, with margins or cash flow deteriorating. What matters: the balance sheet. A low P/E here is often a value trap.",
+            ],
+          },
+          { t: "p", text: "The classification uses sales growth, operating profit and its trend, payouts, and the signs of the three cash flows (operating / investing / financing). A start up typically shows − / − / +: the business burns cash, invests, and raises money. A mature company shows + / − / −: the business makes cash, invests some, and pays the rest out." },
+          {
+            t: "example",
+            title: "Example: the same P/E, two phases",
+            text: [
+              "A fast-growing software company and a slow-growing utility both trade at a P/E of 30.",
+              "For the software company, sales growing 35% a year can justify that price, so the life-cycle score looks mostly at growth and margins. For the utility, a P/E of 30 is expensive, and the score looks mostly at cash-flow yield, payouts and debt.",
+            ],
+          },
+          { t: "p", text: "The app builds two versions of the fundamental score. The **plain** score weights value, quality, health and growth equally for every company. The **life-cycle** score uses the weights of the company's current phase. When a company moves from one phase to the next, its weights move with it; the backtest re-scores every stock at each date, so phase changes are part of the test." },
+          { t: "key", text: "A smarter-sounding score is not automatically better. More choices give more room to fit noise. The screener tests both versions on the same stocks and months and shows whether the life-cycle version actually ranked future winners better." },
+          {
+            t: "try",
+            steps: [
+              "Open a stock (for example MSFT or KO) and go to the **Fundamentals & life cycle** tab. Look at the phase timeline: has the company changed phase over the years?",
+              "In the Screeners, open the Nasdaq 100, switch **View** to Fundamentals & life cycle and wait for the check to finish.",
+              "Compare the rank IC of Composite (plain) and Composite (life cycle) at the half-year horizon, and read the line 'Life cycle vs plain'.",
+            ],
+            link: { href: "/screener?index=ndx&view=fund", label: "Open the fundamental screener" },
+          },
+          {
+            t: "quiz",
+            q: "A company's sales fell 15% and its P/E is 6. What does the app classify it as, and what does its life-cycle score focus on?",
+            options: [
+              "Capital return; mainly the low P/E",
+              "Decline; mainly the balance sheet (debt, interest cover), then cash-flow yield",
+              "Start up; mainly sales growth",
+            ],
+            answer: 1,
+            explain: "Sales falling more than 10% puts it in Decline. A low P/E in decline is a classic value trap, so the score checks first whether the company can carry its debt.",
+          },
+          {
+            t: "quiz",
+            q: "Does a company moving from Hyper growth to Operating leverage break the backtest?",
+            options: [
+              "Yes, the backtest assumes each company stays in one phase",
+              "No, the phase and the scores are recomputed at every date with the data known then",
+            ],
+            answer: 1,
+            explain: "A walk-forward backtest re-classifies and re-scores every stock at each month end, so moving between phases is simply part of what is tested.",
+          },
+        ],
+        deeper: ["life-cycle", "cash-flow-patterns", "fund-score-lifecycle", "lifecycle-vs-plain", "sector-relative", "fundamental-check"],
+      },
+      {
         id: "screeners",
         title: "Screeners: indices and sectors",
         summary: "Find stocks with unusual setups, then check them one by one.",
@@ -412,6 +515,7 @@ export const COURSE: Part[] = [
           { t: "p", text: "Expect most stocks to show **no skill**. That is normal: single-stock signals are weak, and the tool would rather say so than invent confidence. A handful of favourable setups out of 100 is also roughly what chance alone would produce, so treat the list as a shortlist for closer study, not as buy recommendations." },
           { t: "p", text: "The **Sectors** tab compares the 11 sectors (via their ETFs) against the S&P 500 and lets you screen the 100 largest stocks in each sector. Use it to see which parts of the market have been strong, volatile or trending." },
           { t: "p", text: "For the S&P 500 the screener also runs a **survivorship bias check**. It screens the stocks that left the index in the last 12 years and re-runs \"Did this ranking work?\" with the stocks that were in the index at each date. The table next to it shows how much using today's list flatters the past. With the box \"Bias-free history\" ticked, the headline check uses the bias-free version." },
+          { t: "p", text: "The **View** switch changes from the statistical forecast to **Fundamentals & life cycle**: the same stocks ranked against their sector peers on value, quality, financial health and growth, each labelled with its life cycle phase, plus a check of whether those scores picked future winners." },
           { t: "key", text: "Screeners find candidates. The Analyser checks them. Always open a shortlisted stock and go through the Overview and Signals tabs before drawing any conclusion." },
           {
             t: "try",
@@ -427,6 +531,30 @@ export const COURSE: Part[] = [
           },
         ],
         deeper: ["screener", "screener-columns", "favourable-setup", "sector-overview", "cross-sectional-check", "survivorship-check"],
+      },
+      {
+        id: "crypto",
+        title: "Crypto: same tools, wilder market",
+        summary: "What changes when a market trades every day and moves four times as much.",
+        minutes: 5,
+        blocks: [
+          { t: "p", text: "The **Crypto** page analyses Bitcoin, Ethereum and Solana with the same toolkit as stocks. Two things are different. Crypto trades **every day**, including weekends, so the tool counts horizons in calendar days (2 weeks = 14 days) and annualises over 365 days. And there are **no earnings**, so those signals are left out." },
+          { t: "p", text: "The bigger difference is risk. Bitcoin's volatility is usually 40–70% a year, Solana's often above 80%. Use the range example from the earlier lesson: set the volatility to 70% and the horizon to half a year, and the 95% range for a $100 coin runs from about $38 to $263." },
+          { t: "key", text: "Crypto has a **short history** (Solana only since 2020) and extreme booms and crashes. Fewer years of data mean weaker evidence, so expect \"No evidence\" and \"No skill\" even more often than for stocks, and keep positions small." },
+          {
+            t: "try",
+            steps: ["Open the Crypto page and look at the At a glance table: compare volatility and the worst fall ever with what you saw for stocks.", "Open Bitcoin and look at the forecast cone. How wide is the 90% range at half a year?", "Switch to Solana. How many years of history does it have, and does any signal show evidence of edge?"],
+            link: { href: "/crypto", label: "Open the Crypto page" },
+          },
+          {
+            t: "quiz",
+            q: "Why does the tool use 14 days, not 10, for a 2-week crypto horizon?",
+            options: ["Because crypto is more volatile", "Because crypto trades 7 days a week, so 2 weeks contain 14 daily prices", "Because Bitcoin has a longer history"],
+            answer: 1,
+            explain: "Stocks trade 5 days a week, so 2 weeks are 10 trading days. Crypto trades every day, so the same calendar time is 14 days.",
+          },
+        ],
+        deeper: ["crypto", "volatility", "effective-sample", "costs"],
       },
       {
         id: "portfolio",
@@ -478,6 +606,7 @@ export const COURSE: Part[] = [
               "**3. Skill** (Overview table): Does the combined signal show skill for your horizon? If not, stop looking for direction here.",
               "**4. Evidence** (Signals & backtests): Which signals have a supported verdict? Do they agree? Do their equity curves rise steadily?",
               "**5. Events** (Earnings): Is a report coming up that could move the price far outside the range?",
+              "**5b. Business** (Fundamentals & life cycle): Which phase is the company in, and how do its value, quality and health compare with its sector?",
               "**6. Size** (Volatility): How large a position keeps a bad outcome within your loss limit?",
               "**7. Fit** (My portfolio): Does it add diversification, or more of what you already own?",
             ],

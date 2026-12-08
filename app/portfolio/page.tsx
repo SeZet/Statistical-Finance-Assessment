@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CRYPTO_CALENDAR, STOCK_CALENDAR, isCryptoSymbol } from "@/lib/calendar";
 import { HORIZON_LABELS, buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
 import { fmtDate, fmtNum, fmtPct, fmtPrice } from "@/lib/format";
 import { currencySign } from "@/lib/markets";
 import { MAX_HOLDINGS, buildPortfolio, fxTicker, loadHoldings, saveHoldings, type FxSeries, type Holding, type PortfolioSeries } from "@/lib/portfolio";
 import { SCREEN_HORIZONS, expandRow, type CompactRow, type ScreenRow } from "@/lib/screen";
+import { PHASES, PHASE_IDS } from "@/lib/fundamentals";
+import { PhaseBadge } from "@/components/fundamentals";
 import { isNum } from "@/lib/stats";
 import ReportView from "@/components/report";
 import SearchBox from "@/components/search";
@@ -153,7 +156,8 @@ export default function PortfolioPage() {
       setStatus("computing");
       await new Promise((r) => setTimeout(r, 30));
       if (p.bars.length < 300) throw new Error(`Only ${p.bars.length} trading days of combined history, too few to analyse.`);
-      setModels(buildModels(p.bars));
+      // an all-crypto portfolio trades every day; anything with stocks uses the stock calendar
+      setModels(buildModels(p.bars, { calendar: ok.every((y) => isCryptoSymbol(y.x.symbol)) ? CRYPTO_CALENDAR : STOCK_CALENDAR }));
       setStatus("done");
 
       // per-holding outlook from the screener endpoint (cached server-side), in the background
@@ -342,6 +346,7 @@ export default function PortfolioPage() {
                   <th className="r">90% range <Info anchor="fan-bands" /></th>
                   <th className="r">Signal tilt <Info anchor="signal-fusion" /></th>
                   <th>Skill <Info anchor="fan-skill" /></th>
+                  <th>Life cycle <Info anchor="life-cycle" /></th>
                   <th className="r">Volatility</th>
                   <th className="r">Contribution <Info anchor="portfolio-holdings" /></th>
                 </tr>
@@ -370,6 +375,7 @@ export default function PortfolioPage() {
                       <td className="r">{hz ? `${fmtPct(hz.downside, 0, true)} / ${fmtPct(hz.upside, 0, true)}` : "…"}</td>
                       <td className="r" style={tint(hz?.tiltZ ?? NaN, 0, 0.15)}>{hz ? `${hz.tiltZ >= 0 ? "+" : ""}${fmtNum(hz.tiltZ, 2)}` : "…"}</td>
                       <td>{hz ? hasSkill(hz) ? <Badge kind="good">Skill</Badge> : <Badge kind="neutral">None</Badge> : "…"}</td>
+                      <td>{r ? <PhaseBadge phase={r.fund?.phase !== null && r.fund?.phase !== undefined ? PHASE_IDS[r.fund.phase] : null} small /> : "…"}</td>
                       <td className="r">{r ? fmtPct(r.volAnnual, 0) : "…"}</td>
                       <td className="r">{isNum(c) ? fmtPct(c, 2, true) : "…"}</td>
                     </tr>
@@ -382,7 +388,7 @@ export default function PortfolioPage() {
                     <b>Sum of holdings</b>
                   </td>
                   <td className="r">100%</td>
-                  <td colSpan={8} className="muted small">
+                  <td colSpan={9} className="muted small">
                     Weighted sum of each stock&apos;s expected return. The portfolio analysis below models the combined series directly, which
                     also accounts for how the holdings move together.
                   </td>
@@ -393,6 +399,7 @@ export default function PortfolioPage() {
               </tfoot>
             </table>
           </div>
+          <PhaseMix lines={lines} rows={rows} />
         </Card>
       )}
 
@@ -403,9 +410,32 @@ export default function PortfolioPage() {
             Today&apos;s holdings applied to their price history since {fmtDate(port.start)} (constant weights, dividends included, values in
             USD). All signals, backtests and the forecast cone below treat the portfolio like a single stock.
           </p>
-          <ReportView report={report} source="Combined from the holdings' daily prices" hideTabs={["earnings", "corporate"]} />
+          <ReportView report={report} source="Combined from the holdings' daily prices" hideTabs={["earnings", "fundamentals"]} />
         </>
       )}
     </main>
+  );
+}
+
+/** Share of the portfolio's value in each life cycle phase. */
+function PhaseMix({ lines, rows }: { lines: { symbol: string; weight: number }[]; rows: Record<string, ScreenRow> }) {
+  const w = PHASES.map(() => 0);
+  let known = 0;
+  for (const l of lines) {
+    const ph = rows[l.symbol]?.fund?.phase;
+    if (ph === null || ph === undefined) continue;
+    w[ph] += l.weight;
+    known += l.weight;
+  }
+  if (known <= 0) return null;
+  return (
+    <p className="small">
+      <b>Life cycle mix:</b>{" "}
+      {PHASES.map((p, i) => (w[i] > 0 ? `${p.name} ${fmtPct(w[i], 0)}` : null))
+        .filter(Boolean)
+        .join(" · ")}
+      {known < 0.995 ? ` · not classified ${fmtPct(1 - known, 0)}` : ""}. A portfolio concentrated in one phase shares that phase&apos;s risks, for
+      example cash burn for start ups or value traps in decline. <Info anchor="life-cycle" />
+    </p>
   );
 }
