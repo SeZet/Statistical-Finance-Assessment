@@ -11,7 +11,7 @@ export interface SearchHit {
   name: string;
   /** e.g. "S&P 500", "NASDAQ", "ETF", "Xetra" */
   tag: string;
-  type: "EQUITY" | "ETF" | "INDEX";
+  type: "EQUITY" | "ETF" | "INDEX" | "CRYPTO";
 }
 
 const EXTRA: SearchHit[] = [
@@ -20,6 +20,9 @@ const EXTRA: SearchHit[] = [
   { symbol: "IWM", name: "iShares Russell 2000 ETF", tag: "ETF", type: "ETF" },
   { symbol: "DIA", name: "SPDR Dow Jones Industrial Average ETF", tag: "ETF", type: "ETF" },
   { symbol: "^STOXX50E", name: "EURO STOXX 50 index", tag: "Index", type: "INDEX" },
+  { symbol: "BTC-USD", name: "Bitcoin", tag: "Crypto", type: "CRYPTO" },
+  { symbol: "ETH-USD", name: "Ethereum", tag: "Crypto", type: "CRYPTO" },
+  { symbol: "SOL-USD", name: "Solana", tag: "Crypto", type: "CRYPTO" },
   ...SECTORS.map((s) => ({ symbol: s.etf, name: s.etfName, tag: "ETF", type: "ETF" as const })),
 ];
 
@@ -111,6 +114,10 @@ export function parseYahooSearch(json: unknown): SearchHit[] {
   const quotes = (json as YahooSearch)?.quotes ?? [];
   const out: SearchHit[] = [];
   for (const q of quotes) {
+    if (q.quoteType === "CRYPTOCURRENCY" && q.symbol && /-USD$/i.test(q.symbol)) {
+      out.push({ symbol: q.symbol.toUpperCase(), name: (q.shortname || q.longname || q.symbol).replace(/ USD$/, ""), tag: "Crypto", type: "CRYPTO" });
+      continue;
+    }
     const type = q.quoteType === "EQUITY" || q.quoteType === "ETF" || q.quoteType === "INDEX" ? q.quoteType : null;
     if (!type || !q.symbol) continue;
     out.push({ symbol: q.symbol.toUpperCase(), name: q.longname || q.shortname || q.symbol, tag: type === "EQUITY" ? q.exchDisp || q.exchange || "" : type === "ETF" ? "ETF" : "Index", type });

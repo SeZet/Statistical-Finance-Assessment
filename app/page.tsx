@@ -5,6 +5,7 @@ import { buildModels, buildReport, type Bar, type Models } from "@/lib/analyze";
 import ReportView from "@/components/report";
 import SearchBox from "@/components/search";
 import { benchmarkFor, currencyOf } from "@/lib/markets";
+import { calendarFor, isCryptoSymbol } from "@/lib/calendar";
 import type { EarningsData } from "@/lib/earnings";
 import { Info } from "@/components/ui";
 
@@ -61,11 +62,15 @@ export default function Home() {
       const [s, b, e] = await Promise.all([
         load(symbol),
         symbol === "DEMO" ? load("DEMO") : load(bi.symbol).catch(() => null),
-        symbol.startsWith("^") ? Promise.resolve<EarningsResponse>({ available: false, reason: "Indices have no earnings." }) : loadEarnings(symbol),
+        symbol.startsWith("^")
+          ? Promise.resolve<EarningsResponse>({ available: false, reason: "Indices have no earnings." })
+          : isCryptoSymbol(symbol)
+            ? Promise.resolve<EarningsResponse>({ available: false, reason: "Cryptocurrencies have no earnings." })
+            : loadEarnings(symbol),
       ]);
       if (s.bars.length < 800)
         throw new Error(
-          `Only ${s.bars.length} trading days of history for ${symbol} from ${s.source} (${s.bars[0]?.date ?? "?"} to ${s.bars.at(-1)?.date ?? "?"}). At least ~3 years of daily data are needed for honest backtests. Details: /api/history?symbol=${symbol}&debug=1`,
+          `Only ${s.bars.length} days of history for ${symbol} from ${s.source} (${s.bars[0]?.date ?? "?"} to ${s.bars.at(-1)?.date ?? "?"}). At least ~3 years of daily data are needed for honest backtests. Details: /api/history?symbol=${symbol}&debug=1`,
         );
       setStock(s);
       setBench(b);
@@ -74,7 +79,7 @@ export default function Home() {
       // let the browser paint the "computing" state before the heavy work
       await new Promise((r) => setTimeout(r, 30));
       setEarningsNote(e.available ? "" : e.reason ?? "");
-      setModels(buildModels(s.bars, { earnings: e.available ? e.data ?? null : null }));
+      setModels(buildModels(s.bars, { calendar: calendarFor(symbol), earnings: e.available ? e.data ?? null : null }));
       setStatus("done");
       const url = new URL(window.location.href);
       url.searchParams.set("t", symbol);
@@ -151,7 +156,9 @@ export default function Home() {
           {status === "loading" ? "Downloading price history…" : "Fitting GARCH, HMM, AR and ML models walk-forward. This takes a few seconds…"}
         </div>
       )}
-      {status === "done" && report && stock && <ReportView report={report} source={stock.source} earningsNote={earningsNote} />}
+      {status === "done" && report && stock && (
+        <ReportView report={report} source={stock.source} earningsNote={earningsNote} hideTabs={report.models.calendar.id === "crypto" ? ["earnings"] : []} />
+      )}
       {status === "idle" && (
         <section className="card intro">
           <h3>What you get</h3>

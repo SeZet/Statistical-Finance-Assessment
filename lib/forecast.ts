@@ -83,14 +83,14 @@ const MIN_TRAIN = 252;
 const MIN_Z = 150;
 const BLEND_K = 40;
 
-/** Next n weekday dates after `from` (exchange holidays are ignored). */
-export function futureTradingDates(from: string, n: number): string[] {
+/** Next n weekday dates after `from` (exchange holidays are ignored), or every calendar day for 7-day markets. */
+export function futureTradingDates(from: string, n: number, weekdays: 5 | 7 = 5): string[] {
   const d = new Date(from + "T00:00:00Z");
   const out: string[] = [];
   while (out.length < n) {
     d.setUTCDate(d.getUTCDate() + 1);
     const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) out.push(d.toISOString().slice(0, 10));
+    if (weekdays === 7 || (wd !== 0 && wd !== 6)) out.push(d.toISOString().slice(0, 10));
   }
   return out;
 }
@@ -251,7 +251,7 @@ export function buildFan(models: Models, horizons: number[], shrink = 2): FanRes
     baseByH[h] = baseNow;
     results.push({
       horizon: h,
-      date: futureTradingDates(dates[last], h)[h - 1],
+      date: futureTradingDates(dates[last], h, models.calendar.weekdays)[h - 1],
       drift: driftNow,
       baselineDrift: baseNow,
       sd: sdNow,
@@ -279,7 +279,7 @@ export function buildFan(models: Models, horizons: number[], shrink = 2): FanRes
 
   // ---- daily cone, interpolating drift and band shape between horizons ----
   const maxH = Math.max(...horizons);
-  const future = futureTradingDates(dates[last], maxH);
+  const future = futureTradingDates(dates[last], maxH, models.calendar.weekdays);
   const anchors = [0, ...horizons];
   const interp = (k: number, f: (h: number) => number, atZero: number) => {
     let i = 0;

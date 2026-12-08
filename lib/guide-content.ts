@@ -367,6 +367,38 @@ export const GUIDE: GuideSection[] = [
     ],
   },
 
+  /* ------------------------------------------------------------------ crypto */
+  {
+    id: "crypto-section",
+    title: "Crypto",
+    intro: "The Crypto page runs Bitcoin, Ethereum and Solana through the same price-based analysis as stocks. A few things work differently because crypto trades around the clock, every day of the year.",
+    entries: [
+      {
+        id: "crypto",
+        title: "How crypto is analysed",
+        tagline: "Same models and tests as for stocks, on a 7-day calendar, without earnings signals.",
+        formula: "Horizons: 14, 28, 42, 84 and 182 calendar days (2, 4, 6, 12 weeks, half a year)\nAnnualised return = daily mean × 365;  annualised volatility = daily σ × √365",
+        what: [
+          "Stocks trade about 252 days a year, Monday to Friday. Crypto trades every day, so one week is 7 daily prices instead of 5. The app therefore counts crypto horizons in calendar days: 2 weeks is 14 days rather than 10 trading days, half a year is 182 days rather than 126. Returns, volatility, Sharpe ratios and backtest results are annualised over 365 days, and the forecast cone's future dates include weekends.",
+          "Look-back windows that stand for a period of time are converted too: 6-month momentum uses 182 days, the volatility-level signal compares with the last 365 days, and the machine learning model trains on up to 10 years. Indicator settings that are conventionally counted in bars (RSI 14, 20-day bands, 50- and 200-day moving averages) keep their usual lengths, as crypto traders use them.",
+          "All price-based parts run as usual: the forecast cone, all signals with walk-forward backtests and q-values, GARCH volatility, the calm/turbulent regime model, seasonality (with Saturday and Sunday in the weekday table) and machine learning. Earnings and analyst signals are left out because coins have no earnings.",
+          "Ethereum and Solana are compared with Bitcoin, the crypto market's benchmark. Bitcoin is compared with the S&P 500 (SPY); its beta and correlation use only days on which both traded.",
+          "Prices come from Yahoo Finance (BTC-USD, ETH-USD, SOL-USD), with Tiingo's crypto prices as a fallback when a Tiingo key is configured. Daily prices close at midnight UTC. You can also type any Yahoo crypto pair such as DOGE-USD into the Analyser, and it is analysed the same way.",
+        ],
+        read: [
+          "Expect much wider cones than for stocks: Bitcoin's volatility is typically 40–70% a year and Solana's often above 80%, against 15–20% for the S&P 500. Use the 90% range and the volatility tab for position sizing before anything else.",
+          "The At a glance table compares the three coins on figures that need no models (returns, volatility, distance from the all-time high, worst fall ever, correlation with Bitcoin). Its 4-week columns fill in once you have opened a coin and the full analysis has run.",
+        ],
+        pitfalls: [
+          "History is short. Bitcoin's Yahoo data starts in 2014, Ethereum's in late 2017 and Solana's in 2020. A half-year horizon then has only about 10–20 independent observations, so backtests and the cone's skill test have little power, and one boom or crash dominates every statistic.",
+          "Crypto went through extreme regimes (bubbles, exchange collapses, regulation news). Patterns from those periods may not repeat, and the regime model can switch abruptly.",
+          "Trading costs are higher than for large stocks: exchange fees plus spread are often 0.1–0.5% per trade. The Crypto page defaults to 10 bps; raise it to match your exchange.",
+          "In My portfolio, coins held next to stocks are valued on stock trading days, so a Monday return includes the weekend's move. A portfolio of only coins uses the 7-day calendar.",
+        ],
+      },
+    ],
+  },
+
   /* ------------------------------------------------------------------ 2 */
   {
     id: "data-section",

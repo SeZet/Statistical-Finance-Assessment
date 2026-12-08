@@ -132,7 +132,7 @@ export interface HmmResult {
   forecastTurbulent: Record<number, number>; // P(turbulent) h days ahead
 }
 
-export function analyzeHmm(p: number[], horizons: number[], { refit = 126, minTrain = 750, window = 2500 } = {}): HmmResult {
+export function analyzeHmm(p: number[], horizons: number[], { refit = 126, minTrain = 750, window = 2500, year = TRADING_DAYS } = {}): HmmResult {
   const r = p.map((v, i) => (i === 0 ? NaN : Math.log(v / p[i - 1])));
   const x = r.slice(1);
   const { params } = fitHmm(x.slice(-window));
@@ -166,8 +166,8 @@ export function analyzeHmm(p: number[], horizons: number[], { refit = 126, minTr
     const xs = x.filter((_, t) => (k === 1 ? smoothed[t + 1] > 0.5 : smoothed[t + 1] <= 0.5));
     return {
       label: k === 0 ? "Calm" : "Turbulent",
-      annReturn: mean(xs) * TRADING_DAYS,
-      annVol: std(xs) * Math.sqrt(TRADING_DAYS),
+      annReturn: mean(xs) * year,
+      annVol: std(xs) * Math.sqrt(year),
       share: xs.length / x.length,
     };
   });

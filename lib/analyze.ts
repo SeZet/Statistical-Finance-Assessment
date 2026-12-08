@@ -47,6 +47,9 @@ import {
 } from "./performance";
 import { MONTHS, SeasonRow, dayOfWeek, monthOfYear, turnOfMonth } from "./seasonality";
 import { benjaminiHochberg, isNum, mean } from "./stats";
+import { HORIZON_LABELS, STOCK_CALENDAR, scaleDays, type MarketCalendar } from "./calendar";
+
+export { HORIZON_LABELS };
 
 export interface Bar {
   date: string; // YYYY-MM-DD
@@ -58,17 +61,10 @@ export interface Bar {
   volume: number;
 }
 
-export const HORIZONS = [10, 20, 30, 60, 126];
-/** Plain-language names for each horizon (in trading days). */
-export const HORIZON_LABELS: Record<number, string> = {
-  10: "2 weeks",
-  20: "4 weeks",
-  30: "6 weeks",
-  60: "12 weeks",
-  126: "half a year",
-};
-export const horizonLabel = (h: number) => `${h} trading days (${HORIZON_LABELS[h] ?? `${h} days`})`;
-export const MAX_BARS = 252 * 20; // analyse at most the last 20 years
+/** Stock horizons in trading days. Crypto uses calendar days (see lib/calendar.ts). */
+export const HORIZONS = STOCK_CALENDAR.horizons;
+export const MAX_YEARS = 20; // analyse at most the last 20 years
+export const MAX_BARS = STOCK_CALENDAR.year * MAX_YEARS;
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
 
@@ -89,6 +85,8 @@ export interface MlReport {
 }
 
 export interface Models {
+  /** stock (252 trading days a year) or crypto (365 days) */
+  calendar: MarketCalendar;
   dates: string[];
   prices: number[];
   closes: number[];
@@ -156,8 +154,14 @@ export interface Report {
 }
 
 /** Expensive, option-independent part: indicators and walk-forward model forecasts. */
-export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = null }: { maxBars?: number; earnings?: EarningsData | null } = {}): Models {
-  const bars = barsAll.slice(-maxBars);
+export function buildModels(
+  barsAll: Bar[],
+  { calendar = STOCK_CALENDAR, maxBars, earnings = null }: { calendar?: MarketCalendar; maxBars?: number; earnings?: EarningsData | null } = {},
+): Models {
+  const cal = calendar;
+  const HORIZONS = cal.horizons;
+  const YEAR = cal.year;
+  const bars = barsAll.slice(-(maxBars ?? YEAR * MAX_YEARS));
   const dates = bars.map((b) => b.date);
   const prices = bars.map((b) => b.adjClose);
   const n = prices.length;
@@ -170,7 +174,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
   const pctB = bollingerPctB(prices, 20, 2);
   const ret5 = trailingReturn(prices, 5);
   const ret20 = trailingReturn(prices, 20);
-  const mom = trailingReturn(prices, 126, 5);
+  const mom = trailingReturn(prices, scaleDays(cal, 126), scaleDays(cal, 5));
   const sma50 = sma(prices, 50);
   const sma200 = sma(prices, 200);
   const dist200 = prices.map((v, i) => (isNum(sma200[i]) ? Math.log(v / sma200[i]) : NaN));
@@ -187,15 +191,15 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
   });
   const month = dates.map((d) => Number(d.slice(5, 7)) - 1);
 
-  const garch = analyzeGarch(prices, HORIZONS);
+  const garch = analyzeGarch(prices, HORIZONS, { year: YEAR });
   const wfVol = garch.walkForwardVolDaily;
   const volLevel = wfVol.map((v, i) => {
-    if (!isNum(v) || i < 252) return NaN;
-    const past = wfVol.slice(i - 251, i + 1).filter(isNum);
+    if (!isNum(v) || i < YEAR) return NaN;
+    const past = wfVol.slice(i - YEAR + 1, i + 1).filter(isNum);
     if (past.length < 120) return NaN;
     return v / mean(past);
   });
-  const hmm = analyzeHmm(prices, HORIZONS);
+  const hmm = analyzeHmm(prices, HORIZONS, { year: YEAR });
   const ar = walkForwardAr(prices, HORIZONS);
 
   // ---------- machine learning (logistic regression, walk-forward) ----------
@@ -226,7 +230,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
   const mlCurrent: Record<number, number> = {};
   const mlReport: MlReport = { features: featureNames, coefficients: [], byHorizon: [] };
   const ML_REFIT = 63;
-  const ML_WINDOW = 2520;
+  const ML_WINDOW = 10 * YEAR;
   const ML_MIN = 504;
   for (const h of HORIZONS) {
     const probs = new Array(n).fill(NaN);
@@ -447,7 +451,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
   if (earnings && earnings.reports.filter((x) => x.actual !== null).length >= MIN_EARNINGS_REPORTS) {
     const series = earningsSeries(dates, prices, ev, earnings);
     earn = { data: earnings, series };
-    const has = (xs: number[]) => xs.filter(isNum).length >= 252;
+    const has = (xs: number[]) => xs.filter(isNum).length >= YEAR;
     if (has(series.sue))
       signals.push({
         id: "pead",
@@ -497,6 +501,7 @@ export function buildModels(barsAll: Bar[], { maxBars = MAX_BARS, earnings = nul
   }
 
   const models: Omit<Models, "fan"> = {
+    calendar: cal,
     forecasts,
     dates,
     prices,
@@ -522,6 +527,7 @@ function stdOf(xs: number[]) {
 /** Cheap, option-dependent part: walk-forward evaluation of every signal × horizon. */
 export function runBacktests(models: Models, options: Partial<BacktestOptions> = {}) {
   const opt = { ...DEFAULT_OPTIONS, ...options };
+  const HORIZONS = models.calendar.horizons;
   const { prices, dates, fwd, signals } = models;
   const forecastsBy = models.forecasts;
   // Common evaluation window per horizon so every signal is judged over the same period.
@@ -532,7 +538,7 @@ export function runBacktests(models: Models, options: Partial<BacktestOptions> =
   const reports: SignalReport[] = signals.map((sig) => {
     const byHorizon: SignalReport["byHorizon"] = {};
     for (const h of HORIZONS) {
-      const backtest = evaluate(sig.id, h, forecastsBy[sig.id][h], prices, dates, fwd[h], startBy[h], opt);
+      const backtest = evaluate(sig.id, h, forecastsBy[sig.id][h], prices, dates, fwd[h], startBy[h], opt, models.calendar.year);
       const values = sig.kind === "model" ? sig.scores[h] : sig.values;
       const { rows, reading } = currentReading(sig, fwd[h], h, values);
       byHorizon[h] = { backtest, reading, buckets: rows };
@@ -553,7 +559,8 @@ export function runBacktests(models: Models, options: Partial<BacktestOptions> =
 }
 
 export function summarise(models: Models, reports: SignalReport[]): HorizonSummary[] {
-  return HORIZONS.map((h) => {
+  const cal = models.calendar;
+  return cal.horizons.map((h) => {
     const bull: string[] = [];
     const bear: string[] = [];
     const sBull: string[] = [];
@@ -574,7 +581,7 @@ export function summarise(models: Models, reports: SignalReport[]): HorizonSumma
     const base = reports[0].byHorizon[h].reading.uncondUpRate;
     let headline: string;
     if (!sBull.length && !sBear.length) {
-      headline = `No signal with a statistically supported track record points either way. Historically this stock rose over ${h} trading days ${pct(base, 0)} of the time; treat that base rate as the best estimate.`;
+      headline = `No signal with a statistically supported track record points either way. Historically ${cal.id === "crypto" ? "this coin" : "this stock"} rose over ${h} ${cal.dayWord} ${pct(base, 0)} of the time; treat that base rate as the best estimate.`;
     } else if (sBull.length > sBear.length) {
       headline = `${sBull.length} signal(s) with some historical support lean bullish (${sBull.join(", ")}). Edges like this are small and fragile.`;
     } else if (sBear.length > sBull.length) {
@@ -621,14 +628,14 @@ export function buildReport(
     lastDate: dates[dates.length - 1],
     lastPrice: models.closes[models.closes.length - 1],
     nBars: dates.length,
-    perf: perfStats(dates, prices),
+    perf: perfStats(dates, prices, models.calendar.year),
     trailing: trailingReturns(dates, prices, bDates, bp),
     years: calendarYearReturns(dates, prices, bDates, bp),
-    beta: betaStats(dates, prices, bDates, bp),
+    beta: betaStats(dates, prices, bDates, bp, 3, models.calendar.year),
     autocorr: autocorrelations(prices),
     varianceRatios: varianceRatios(prices),
     seasonality: {
-      dayOfWeek: dayOfWeek(dates, prices),
+      dayOfWeek: dayOfWeek(dates, prices, models.calendar.weekdays),
       monthOfYear: monthOfYear(dates, prices),
       turnOfMonth: turnOfMonth(dates, prices),
     },

@@ -3,6 +3,7 @@
 // Fallbacks: Stooq CSV (free, no key) and Tiingo (free key, optional: set TIINGO_API_KEY).
 import type { Bar } from "./analyze";
 import { currencyOf, isNonUs } from "./markets";
+import { isCryptoSymbol } from "./calendar";
 
 export interface History {
   symbol: string;
@@ -140,6 +141,22 @@ export async function fetchTiingo(symbol: string, key: string): Promise<History>
   return { symbol: symbol.toUpperCase(), name, currency: "USD", source: "Tiingo", bars: clean(bars) };
 }
 
+/** Crypto daily prices from Tiingo (e.g. BTC-USD → btcusd). Needs the same free TIINGO_API_KEY. */
+export async function fetchTiingoCrypto(symbol: string, key: string): Promise<History> {
+  const t = symbol.toLowerCase().replace("-", "");
+  const res = await fetch(`https://api.tiingo.com/tiingo/crypto/prices?tickers=${encodeURIComponent(t)}&startDate=${startDate()}&resampleFreq=1day`, {
+    headers: { "Content-Type": "application/json", Authorization: `Token ${key}` },
+    next: { revalidate: 3600 },
+  });
+  if (res.status === 401 || res.status === 403) throw new Error("Tiingo rejected the API key (check TIINGO_API_KEY)");
+  if (!res.ok) throw new Error(`Tiingo HTTP ${res.status}`);
+  const json = (await res.json()) as { priceData?: { date: string; open: number; high: number; low: number; close: number; volume: number }[] }[];
+  const rows = Array.isArray(json) ? json[0]?.priceData ?? [] : [];
+  if (!rows.length) throw new Error(`No data for "${symbol}"`);
+  const bars: Bar[] = rows.map((r) => ({ date: r.date.slice(0, 10), open: r.open, high: r.high, low: r.low, close: r.close, adjClose: r.close, volume: r.volume }));
+  return { symbol: symbol.toUpperCase(), name: symbol.toUpperCase(), currency: "USD", source: "Tiingo", bars: clean(bars) };
+}
+
 function startDate(): string {
   const d = new Date();
   d.setUTCFullYear(d.getUTCFullYear() - 25);
@@ -164,6 +181,8 @@ export function problemWith(h: History): string | null {
   const gap = medianGapDays(h.bars);
   if (!(gap <= 4)) return `data is not daily (median gap ${gap.toFixed(0)} days)`;
   if (h.bars.length < MIN_BARS) return `only ${h.bars.length} daily bars`;
+  // a source that has gone stale (e.g. a delisted coin or a dead feed) is worse than a shorter fresh one
+  if (Date.now() - Date.parse(h.bars[h.bars.length - 1].date) > 14 * 86400000 && isCryptoSymbol(h.symbol)) return "data is more than two weeks old";
   return null;
 }
 
@@ -180,6 +199,8 @@ export interface Attempt {
 export function sources(symbol: string, preferFree = false): [string, () => Promise<History>][] {
   const key = process.env.TIINGO_API_KEY?.trim();
   const tiingo: [string, () => Promise<History>] | null = key ? ["Tiingo", () => fetchTiingo(symbol, key)] : null;
+  // Crypto trades every day: Yahoo (e.g. BTC-USD) first, then Tiingo's crypto endpoint. Stooq has no matching symbols.
+  if (isCryptoSymbol(symbol)) return [["Yahoo", () => fetchYahoo(symbol)], ...(key ? [["Tiingo", () => fetchTiingoCrypto(symbol, key)] as [string, () => Promise<History>]] : [])];
   const free: [string, () => Promise<History>][] = [
     ["Yahoo", () => fetchYahoo(symbol)],
     ["Stooq", () => fetchStooq(symbol)],
