@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ available: true, data: { ...syntheticEarnings(dates, seed), symbol } });
   }
   const key = eodhdKey();
-  if (!key) return NextResponse.json({ available: false, reason: "EODHD_API_KEY is not set on the server, so earnings and estimate signals are off." });
+  if (!key) return NextResponse.json({ available: false, reason: "The EODHD key is not visible to the server (see /api/eodhd-status), so earnings and estimate signals are off." });
   try {
     const data = (await fetchEarningsData([symbol], key)).get(symbol);
     if (!data) return NextResponse.json({ available: false, reason: `EODHD has no earnings data for ${symbol} (ETFs and indices have none).` }, { headers: { "Cache-Control": "public, s-maxage=21600" } });
