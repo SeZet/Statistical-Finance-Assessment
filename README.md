@@ -18,6 +18,7 @@ explains every indicator, model and metric in plain language.
 | Regime detection | 2-state Gaussian Hidden Markov Model (Baum–Welch), real-time and smoothed probabilities |
 | Seasonality & events | Day of week, month of year, turn of month, shock follow-through (proxy for earnings/news) |
 | Machine learning | L2-regularised logistic regression on 9 features, walk-forward retrained quarterly; accuracy, AUC, Brier score, calibration |
+| Summary & outlook | Rule-based plain-text summary on the Overview (`lib/outlook.ts`): current state, return outlook from the forecast cone, fundamentals, earnings, insiders and dividends, and a verdict that only counts tested evidence (signals with "Evidence of edge" and cone horizons with out-of-sample skill). No LLM; sections whose data is missing are listed as not included |
 | Backtesting | Walk-forward bucket forecasts (monthly refit, no look-ahead), staggered h-day holding, configurable costs, optional shorting, hit rate vs base rate, strategy vs buy-and-hold CAGR/Sharpe/drawdown, t-stats with overlap-adjusted sample sizes, Benjamini–Hochberg q-values |
 
 All models are written in dependency-free TypeScript (`lib/`) and run in the browser. The only server code
