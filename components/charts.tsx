@@ -20,16 +20,16 @@ import {
 import { downsample, fmtDate, fmtPct, fmtPrice, fmtAxisPrice } from "@/lib/format";
 
 export const C = {
-  ink: "#191919",
-  ink2: "#666666",
-  grid: "#e7e7e7",
-  axis: "#c2c2c2",
-  s1: "#257de0", // blue
-  s2: "#f47230", // orange
-  s3: "#00b894", // aqua
-  band: "#9c9c9c",
-  neg: "#ec4647",
-  pos: "#257de0",
+  ink: "#e2e6eb",
+  ink2: "#8b95a2",
+  grid: "#1a2028",
+  axis: "#2b333d",
+  s1: "#3d8af7", // blue
+  s2: "#f0893e", // orange
+  s3: "#2fc2a0", // aqua
+  band: "#5f6875",
+  neg: "#f2575d",
+  pos: "#3d8af7",
 };
 
 const axisProps = {
@@ -221,7 +221,7 @@ export function SignedBars(props: { rows: { label: string; value: number; highli
         <YAxis type="category" dataKey="label" {...axisProps} width={190} interval={0} />
         <ReferenceLine x={0} stroke={C.axis} />
         <Tooltip
-          cursor={{ fill: "rgba(0,0,0,0.04)" }}
+          cursor={{ fill: "rgba(255,255,255,0.04)" }}
           content={({ active, payload }) => {
             const p = payload?.[0]?.payload as { label: string; value: number } | undefined;
             if (!active || !p) return null;
