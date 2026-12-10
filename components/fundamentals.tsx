@@ -113,7 +113,7 @@ export default function FundamentalsTab({ report, note, onOpenSignals }: { repor
         <div className="phase-strip" role="img" aria-label="Life cycle phase per reported period">
           {recent.map((x) => {
             const p = phaseDef(x.phase);
-            return <span key={x.end} style={{ background: p?.color ?? "#e5e7eb", flex: 1 }} title={`${fmtDate(x.end)}: ${p?.name ?? "not classified"}`} />;
+            return <span key={x.end} style={{ background: p?.color ?? "#2b333d", flex: 1 }} title={`${fmtDate(x.end)}: ${p?.name ?? "not classified"}`} />;
           })}
         </div>
         <div className="phase-axis muted small">
