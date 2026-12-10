@@ -82,6 +82,10 @@ const Q_REFIT = 21;
 const MIN_TRAIN = 252;
 const MIN_Z = 150;
 const BLEND_K = 40;
+/** A signal joins the fusion only after this many training rows with a real (non-missing) value. */
+export const MIN_FEATURE_OBS = 252;
+/** The fused tilt may move the forecast by at most this many h-day standard deviations. */
+export const MAX_TILT_SD = 1;
 
 /** Next n weekday dates after `from` (exchange holidays are ignored), or every calendar day for 7-day markets. */
 export function futureTradingDates(from: string, n: number, weekdays: 5 | 7 = 5): string[] {
@@ -108,18 +112,22 @@ interface Ridge {
 class RidgeAccumulator {
   n = 0;
   sy = 0;
+  /** rows with a real value, per feature */
+  known: number[];
   s: number[];
   sxy: number[];
   q: number[][];
   constructor(private k: number) {
+    this.known = new Array(k).fill(0);
     this.s = new Array(k).fill(0);
     this.sxy = new Array(k).fill(0);
     this.q = Array.from({ length: k }, () => new Array(k).fill(0));
   }
-  add(x: number[], y: number) {
+  add(x: number[], y: number, known?: boolean[]) {
     this.n++;
     this.sy += y;
     for (let i = 0; i < this.k; i++) {
+      if (!known || known[i]) this.known[i]++;
       this.s[i] += x[i];
       this.sxy[i] += x[i] * y;
       for (let j = i; j < this.k; j++) this.q[i][j] += x[i] * x[j];
@@ -137,8 +145,21 @@ class RidgeAccumulator {
       }),
     );
     const rhs = mu.map((m, i) => (this.sxy[i] - m * this.sy) / sd[i]);
-    const beta = solve(A, rhs);
-    return beta ? { beta, mu, sd } : null;
+    // A signal that only started recently (e.g. fundamentals or earnings beginning years after the prices)
+    // is a constant 0 for most rows with a tiny standard deviation; its standardised values then explode
+    // and so would the forecast. Leave such signals out until they have enough history of their own.
+    const use = this.known.map((c) => c >= MIN_FEATURE_OBS);
+    const idx = use.flatMap((u, i) => (u ? [i] : []));
+    const beta = new Array(k).fill(0);
+    if (idx.length) {
+      const b = solve(
+        idx.map((i) => idx.map((j) => A[i][j])),
+        idx.map((i) => rhs[i]),
+      );
+      if (!b) return null;
+      idx.forEach((i, m) => (beta[i] = b[m]));
+    }
+    return { beta, mu, sd };
   }
 }
 
@@ -185,15 +206,18 @@ export function buildFan(models: Models, horizons: number[], shrink = 2): FanRes
 
     // ---- walk-forward fused drift ----
     const feats = prices.map((_, t) => (anyFeat(t) ? feat(t) : null));
+    const knownAt = (t: number) => signals.map((s) => isNum(forecasts[s.id][h].rel[t]));
     const usable = (u: number) => feats[u] !== null && isNum(logFwd[u]) && isNum(base[u]);
+    // tilt cap: a fused tilt beyond MAX_TILT_SD h-day standard deviations is implausible for daily signals
+    const cap = (e: number, sd: number) => (sd > 0 ? Math.max(-MAX_TILT_SD * sd, Math.min(MAX_TILT_SD * sd, e)) : e);
     const excess = new Array(n).fill(NaN);
     const acc = new RidgeAccumulator(signals.length);
     let model: Ridge | null = null;
     let added = 0; // rows u < added have been offered to the accumulator
     for (let t = Math.max(0, first) + MIN_TRAIN + h; t < n; t++) {
-      for (; added + h <= t; added++) if (usable(added)) acc.add(feats[added]!, logFwd[added] - base[added]);
+      for (; added + h <= t; added++) if (usable(added)) acc.add(feats[added]!, logFwd[added] - base[added], knownAt(added));
       if (model === null || (t - first) % REFIT === 0) model = acc.fit(shrink) ?? model;
-      if (model && feats[t]) excess[t] = predict(model, feats[t]!);
+      if (model && feats[t]) excess[t] = cap(predict(model, feats[t]!), sdH[t]);
     }
     const drift = excess.map((e, t) => (isNum(e) && isNum(base[t]) ? base[t] + e : NaN));
 
@@ -235,10 +259,10 @@ export function buildFan(models: Models, horizons: number[], shrink = 2): FanRes
     const nEff = cal.n / h;
 
     // ---- today's forecast ----
-    for (; added + h <= last; added++) if (usable(added)) acc.add(feats[added]!, logFwd[added] - base[added]);
+    for (; added + h <= last; added++) if (usable(added)) acc.add(feats[added]!, logFwd[added] - base[added], knownAt(added));
     const finalModel = acc.fit(shrink);
     const baseNow = mean(logFwd.filter(isNum));
-    const exNow = finalModel ? predict(finalModel, feat(last)) : 0;
+    const exNow = finalModel ? cap(predict(finalModel, feat(last)), garch.currentSdByDay[h]) : 0;
     const driftNow = baseNow + exNow;
     const zAll = z.filter(isNum).sort((a, b) => a - b);
     const qNow = zAll.length >= MIN_Z ? quantilesOf(zAll, h) : FAN_QUANTILES.map((p) => normInv(p));
