@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   }
   if (!isFundamentalsSymbol(symbol)) return NextResponse.json({ available: false, reason: "Indices, currencies and crypto have no financial statements." });
   const key = eodhdKey();
-  if (!key) return NextResponse.json({ available: false, reason: "EODHD_API_KEY is not set on the server, so fundamental signals are off." });
+  if (!key) return NextResponse.json({ available: false, reason: "The EODHD key is not visible to the server (see /api/eodhd-status), so fundamental signals are off." });
   const debug = req.nextUrl.searchParams.get("debug") ? ({ code: symbol } as Record<string, unknown>) : undefined;
   try {
     const data = await fetchFundamentals(symbol, key, debug);

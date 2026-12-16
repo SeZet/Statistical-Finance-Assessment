@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   }
   const key = eodhdKey();
   if (!key) {
-    const reason = "EODHD_API_KEY is not set on the server.";
+    const reason = "The EODHD key is not visible to the server (see /api/eodhd-status).";
     return NextResponse.json({ insiders: { available: false, reason }, membership: { available: false, reason } } satisfies CorporateResponse);
   }
   const index = isEuropean(symbol) ? "sx5e" : "spx";

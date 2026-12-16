@@ -6,7 +6,23 @@ import { describeShape, isFundamentalsSymbol, parseFundamentals, type Fundamenta
 
 const BASE = "https://eodhd.com/api";
 
-export const eodhdKey = () => process.env.EODHD_API_KEY?.trim() || null;
+/** Variable names accepted for the key, in order. EODHD_API_KEY is the documented one; the others catch common variants. */
+export const EODHD_KEY_NAMES = ["EODHD_API_KEY", "EODHD_API_TOKEN", "EODHD_TOKEN", "EODHD_KEY", "EOD_API_KEY", "EOD_API_TOKEN", "EODHD_APIKEY", "NEXT_PUBLIC_EODHD_API_KEY"];
+
+/** Name of the environment variable that holds the key, or null. */
+export function eodhdKeyName(): string | null {
+  for (const n of EODHD_KEY_NAMES) if (clean(process.env[n])) return n;
+  // tolerate a different spelling or casing, e.g. "Eodhd_Api_Key" or "EODHD_API_KEY " with a trailing space
+  const loose = Object.keys(process.env).find((k) => /^\s*eod(hd)?[_-]?(api)?[_-]?(key|token)\s*$/i.test(k) && clean(process.env[k]));
+  return loose ?? null;
+}
+
+const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g, "").trim() || null;
+
+export const eodhdKey = () => {
+  const n = eodhdKeyName();
+  return n ? clean(process.env[n]) : null;
+};
 
 async function get(path: string, key: string, revalidate = 21600): Promise<unknown> {
   const url = `${BASE}/${path}${path.includes("?") ? "&" : "?"}api_token=${encodeURIComponent(key)}&fmt=json`;
